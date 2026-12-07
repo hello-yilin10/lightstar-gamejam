@@ -1,3 +1,23 @@
-# Godot 4+ specific ignores
+# ===== Godot 引擎缓存 =====
+# 每台电脑打开工程都会自动生成，不要上传
 .godot/
 /android/
+
+# ===== 导出的成品 / 安装包 =====
+# 体积大、每次导出都变：走群文件或 Release 发布页，不进仓库
+builds/
+export/
+*.exe
+*.pck
+*.zip
+*.dmg
+*.apk
+
+# 导出配置里的密钥（如果有）
+export_credentials.cfg
+
+# ===== 系统 / 办公软件临时文件 =====
+~$*
+*.tmp
+Thumbs.db
+.DS_Store
