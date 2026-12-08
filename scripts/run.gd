@@ -318,8 +318,21 @@ func setup_bg() -> void:
 				maxx = maxi(maxx, x)
 	var ro_px: float = (bot1 - top0 + 1) * ts.y / 2.0
 	var band_px: float = (top1 - top0 + 1) * ts.y
-	var lane_px: float = band_px / 5.0
-	var rg_px: float = ro_px - band_px + lane_px * 2.5
+	#  painted 分道：白内线 atlas(0,9) 之间的中线才是道中心
+	var whites := []
+	for y in range(top0, top1 + 1):
+		if layer.get_cell_atlas_coords(Vector2i(cx, y)) == Vector2i(0, 9):
+			whites.append((y + 0.5) * ts.y)
+	var lane_px: float = band_px / 3.0
+	var rg_px: float = ro_px - band_px / 2.0
+	if whites.size() >= 2:
+		var c0: float = (top0 + 0.5) * ts.y
+		var c3: float = (top1 + 0.5) * ts.y
+		var l0: float = (c0 + whites[0]) / 2.0
+		var l1: float = (whites[0] + whites[1]) / 2.0
+		var l2: float = (whites[1] + c3) / 2.0
+		lane_px = l1 - l0
+		rg_px = (top0 + bot1 + 1) * ts.y / 2.0 - l1
 	var lc_px: float = (maxx - minx + 1) * ts.x - 2.0 * ro_px
 	var q: float = lc_px / rg_px
 	R_M = 400.0 / (2.0 * q + TAU)
