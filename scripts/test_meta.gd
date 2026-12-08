@@ -32,6 +32,11 @@ func _initialize() -> void:
 	var st1: float = s.stamina
 	s.recovery_action("eat")
 	check(s.stamina == st1, "同一恢复期吃饭不能两次")
+	var tip_ok := true
+	for it in s.ui.shop_btns:
+		if String(s.ui.shop_btns[it].tooltip_text).is_empty():
+			tip_ok = false
+	check(tip_ok, "小卖部七件都有悬停效果说明")
 	s.gold = 300
 	s.buy("drink")
 	check(s.inventory.drink == 1 and s.gold == 270, "小卖部买饮料扣币入背包")

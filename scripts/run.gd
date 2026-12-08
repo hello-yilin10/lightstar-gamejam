@@ -25,6 +25,15 @@ const BIKE_SPD := 20.0
 const OBJECT_SPD := 14.0
 const PRICES := {"object": 520, "bike": 200, "shoes": 150, "drink": 30, "soap": 20, "can": 40, "tape": 60}
 const ITEM_NAMES := {"object": "对象", "bike": "自行车", "shoes": "跑鞋", "drink": "能量饮料", "soap": "肥皂", "can": "猫罐头", "tape": "肌贴"}
+const ITEM_DESC := {
+	"object": "对象：O 键部署后替你跑一圈400m（速度14、不耗精力）；该圈打卡仍要你自己答；你臭臭时拒绝部署。",
+	"bike": "自行车：B 键骑/下，速度20、不耗精力；每局首次上车30%概率保安在→当场没收本局禁用；骑行时撞伤规则照旧。",
+	"shoes": "跑鞋：永久速度+10%，可叠但每层递减；下一局起生效。",
+	"drink": "能量饮料：跑中按 1 喝，精力+40；配料表第一位是糖。",
+	"soap": "肥皂：跑中按 2 用，清除臭臭状态，对象恢复接单。",
+	"can": "猫罐头：下次恢复猫必来蹲你；撸猫+60精力/10s，比吃饭快比吃饭补。",
+	"tape": "肌贴：被动，开局自动挂盾，挡一次撞伤/追尾后报废。"
+}
 # TUNING 恢复动作：真实秒成本 / 精力回复
 const RECOVERY := {"eat": [15.0, 40.0], "sleep": [40.0, 80.0], "cat": [10.0, 60.0], "shower_skip": [0.0, 0.0]}
 
@@ -123,6 +132,7 @@ var review_ok := false
 var hud_semester: Label
 var pages := {}
 var ui := {}
+var ui_theme: Theme
 
 func _ready() -> void:
 	bank = load_bank()
@@ -134,6 +144,10 @@ func _ready() -> void:
 	show_page("title")
 
 func build_ui() -> void:
+	ui_theme = Theme.new()
+	var sf := SystemFont.new()
+	sf.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
+	ui_theme.default_font = sf
 	hud_semester = mk_label($HUD, "学期剩余 90'00\"", Vector2(400, 12), Vector2(560, 40), 20)
 	ui.event_label = mk_label($HUD, "", Vector2(300, 200), Vector2(600, 40), 22)
 	# 标题页
@@ -169,6 +183,7 @@ func build_ui() -> void:
 	for i in items.size():
 		var it: String = items[i]
 		ui.shop_btns[it] = mk_button(r, "%s %d币" % [ITEM_NAMES[it], PRICES[it]], Vector2(60 + (i % 4) * 220, 400 + (i / 4) * 64), Vector2(200, 56), func(): buy(it))
+		ui.shop_btns[it].tooltip_text = ITEM_DESC[it]
 	ui.inv_label = mk_label(r, "", Vector2(60, 540), Vector2(860, 60), 16)
 	# 学期结算页
 	var se := mk_page("semester")
@@ -191,6 +206,7 @@ func mk_page(n: String) -> Panel:
 	var p := Panel.new()
 	p.position = Vector2(0, 0)
 	p.size = Vector2(960, 640)
+	p.theme = ui_theme
 	layer.add_child(p)
 	layer.visible = false
 	pages[n] = layer
