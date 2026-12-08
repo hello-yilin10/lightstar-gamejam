@@ -1,0 +1,69 @@
+extends SceneTree
+var failures := 0
+func check(cond: bool, msg: String) -> void:
+	if cond: print("PASS: ", msg)
+	else:
+		failures += 1
+		print("FAIL: ", msg)
+
+func _initialize() -> void:
+	var s = load("res://scenes/main.tscn").instantiate()
+	root.add_child(s)
+	await process_frame
+	check(s.page == "title", "启动在标题页")
+	s.start_run()
+	s.checkpoints_enabled = false
+	s.dango = 3
+	s.point_done = [true, true, true]
+	for i in 90:
+		s._process(1.0)
+		if s.page == "settle":
+			break
+	check(s.page == "settle" and s.valid_count == 1, "完赛进单局结算+有效跑计数")
+	check(s.ui.buff_btns[0].visible, "整串触发buff三选一")
+	s.apply_buff_choice(0)
+	check(s.speed_stacks == 1, "选提速buff叠1层")
+	s.open_recovery()
+	check(s.page == "recovery", "结算后进恢复页")
+	var st0: float = s.stamina
+	s.recovery_action("eat")
+	check(s.stamina > st0 and s.recovery_used.has("eat"), "吃饭回精力且记一次")
+	var st1: float = s.stamina
+	s.recovery_action("eat")
+	check(s.stamina == st1, "同一恢复期吃饭不能两次")
+	s.gold = 300
+	s.buy("drink")
+	check(s.inventory.drink == 1 and s.gold == 270, "小卖部买饮料扣币入背包")
+	s.recovery_action("shower_skip")
+	check(s.stinky_next, "不洗澡预备下局臭臭")
+	s.leave_recovery()
+	check(s.page == "run" and s.stinky, "进新局臭臭状态生效")
+	s.inventory.soap = 1
+	s.use_soap()
+	check(not s.stinky and s.inventory.soap == 0, "肥皂清除臭臭")
+	s.inventory.bike = 1
+	s.debug_bike_present = true
+	s.toggle_bike()
+	check(s.bike_confiscated and not s.bike_on, "保安30%在→没收本局禁用")
+	s.toggle_bike()
+	check(not s.bike_on, "没收后B键失效")
+	s.inventory.object = 1
+	s.deploy_object()
+	check(s.object_left == 400.0, "对象代跑一圈400m")
+	var d0: float = s.dist
+	s._process(1.0)
+	check(abs(s.dist - d0 - 14.0) < 0.01, "对象代跑速度14")
+	s.toggle_esc()
+	check(s.page == "esc", "Esc开进度面板")
+	var sem0: float = s.semester_elapsed
+	s._process(1.0)
+	check(s.semester_elapsed == sem0, "Esc面板全停表")
+	s.toggle_esc()
+	s.open_semester("early")
+	check(s.page == "semester" and s.ui.sem_head.text.contains("体育重修年"), "提前交卷进学期结算+分档称号")
+	check(s.ui.sem_quip.text.contains("无人在意"), "失败总评语")
+	s.full_reset()
+	check(s.page == "run" and s.valid_count == 0 and s.gold == 0, "再来一学期全重置")
+	if failures == 0: print("ALL TESTS PASSED")
+	else: print("TESTS FAILED: ", failures)
+	quit(0 if failures == 0 else 1)

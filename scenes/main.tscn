@@ -17,12 +17,12 @@ offset_right = 400.0
 offset_bottom = 40.0
 theme_override_fonts/font = SubResource("cn")
 theme_override_font_sizes/font_size = 20
-text = "大表剩余 120 s"
+text = "单局剩余 120 s"
 
 [node name="Dist" type="Label" parent="HUD"]
 offset_left = 16.0
 offset_top = 44.0
-offset_right = 500.0
+offset_right = 560.0
 offset_bottom = 72.0
 theme_override_fonts/font = SubResource("cn")
 theme_override_font_sizes/font_size = 20
@@ -35,23 +35,120 @@ offset_right = 300.0
 offset_bottom = 104.0
 theme_override_fonts/font = SubResource("cn")
 theme_override_font_sizes/font_size = 20
-text = "精力 100"
+text = "精力 100 / 100"
+
+[node name="Gold" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 108.0
+offset_right = 300.0
+offset_bottom = 136.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+text = "金币 0"
 
 [node name="State" type="Label" parent="HUD"]
 offset_left = 16.0
-offset_top = 596.0
-offset_right = 700.0
-offset_bottom = 628.0
+offset_top = 566.0
+offset_right = 760.0
+offset_bottom = 594.0
 theme_override_fonts/font = SubResource("cn")
 theme_override_font_sizes/font_size = 20
 text = "状态：跑"
 
+[node name="Keys" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 600.0
+offset_right = 940.0
+offset_bottom = 628.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 1, 1, 0.65)
+text = "←→变道　↓走/跑　Shift冲刺　E交互　Esc面板　M静音　R重开"
+
 [node name="Warn" type="Label" parent="HUD"]
 visible = false
 offset_left = 300.0
-offset_top = 300.0
+offset_top = 250.0
 offset_right = 760.0
-offset_bottom = 340.0
+offset_bottom = 290.0
 theme_override_fonts/font = SubResource("cn")
 theme_override_font_sizes/font_size = 26
 text = "你跑的有点慢了，要加油呀！"
+
+[node name="Quiz" type="CanvasLayer" parent="."]
+visible = false
+
+[node name="Panel" type="Panel" parent="Quiz"]
+offset_left = 180.0
+offset_top = 120.0
+offset_right = 780.0
+offset_bottom = 520.0
+
+[node name="Stem" type="Label" parent="Quiz/Panel"]
+offset_left = 24.0
+offset_top = 20.0
+offset_right = 576.0
+offset_bottom = 110.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+text = "题干"
+
+[node name="QTime" type="Label" parent="Quiz/Panel"]
+offset_left = 24.0
+offset_top = 116.0
+offset_right = 300.0
+offset_bottom = 144.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.6, 0.3, 1)
+text = "答题剩余 20 s"
+
+[node name="OptA" type="Button" parent="Quiz/Panel"]
+offset_left = 24.0
+offset_top = 156.0
+offset_right = 576.0
+offset_bottom = 204.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 18
+text = "A"
+
+[node name="OptB" type="Button" parent="Quiz/Panel"]
+offset_left = 24.0
+offset_top = 212.0
+offset_right = 576.0
+offset_bottom = 260.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 18
+text = "B"
+
+[node name="OptC" type="Button" parent="Quiz/Panel"]
+offset_left = 24.0
+offset_top = 268.0
+offset_right = 576.0
+offset_bottom = 316.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 18
+text = "C"
+
+[node name="Review" type="Label" parent="Quiz/Panel"]
+visible = false
+offset_left = 24.0
+offset_top = 156.0
+offset_right = 576.0
+offset_bottom = 300.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+text = "解析"
+
+[node name="Continue" type="Button" parent="Quiz/Panel"]
+visible = false
+offset_left = 24.0
+offset_top = 330.0
+offset_right = 240.0
+offset_bottom = 376.0
+theme_override_fonts/font = SubResource("cn")
+theme_override_font_sizes/font_size = 18
+text = "继续跑"
