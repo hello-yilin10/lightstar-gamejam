@@ -5,6 +5,7 @@ var streams := {}
 var players := []
 var bgm: AudioStreamPlayer
 var bgm_title: AudioStream = null
+var bgm_run: AudioStream = null
 
 func _ready() -> void:
 	streams["ding"] = tone(880.0, 0.12, 0.5)
@@ -23,6 +24,10 @@ func _ready() -> void:
 	if ts:
 		ts.loop = true
 		bgm_title = ts
+	var rs = load("res://assets/audio/bgm_run.mp3")
+	if rs:
+		rs.loop = true
+		bgm_run = rs
 	bgm = AudioStreamPlayer.new()
 	bgm.stream = streams["bgm"]
 	bgm.volume_db = -14.0
@@ -107,8 +112,13 @@ func play_voice(key: String) -> void:
 				return
 
 func set_bgm_for(page: String) -> void:
-	# 标题页用用户提供的《主界面》；跑页及其余页暂用占位旋律，等组员真曲
-	var want: AudioStream = bgm_title if (page == "title" and bgm_title != null) else streams["bgm"]
+	# 标题/学期页《主界面》；跑圈/恢复/结算/Esc《running》；缺文件时回退占位旋律
+	var want: AudioStream = streams["bgm"]
+	if page in ["title", "semester"]:
+		if bgm_title != null:
+			want = bgm_title
+	elif bgm_run != null:
+		want = bgm_run
 	if bgm.stream != want:
 		bgm.stream = want
 		bgm.play()

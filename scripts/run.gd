@@ -5,13 +5,16 @@ const LAP_M := 400.0
 const LIMIT_S := 120.0
 const WARN_FAIL_S := 24.0
 const SEMESTER_S := 5400.0     # 现实90分钟
-const R_M := 36.5
-const L_M := (400.0 - TAU * 36.5) / 2.0
-const LANE_W := 3.0
+var R_M := 36.5
+var L_M := (400.0 - TAU * 36.5) / 2.0
+var LANE_W := 3.0
 const BAND := 4.5
-const PX := 6.8
+var PX := 6.8
+var has_bg := false
+var bg: Node2D
+var fx: Node2D
 const CENTER := Vector2(640, 360)
-const S0 := L_M / 2.0
+var S0 := L_M / 2.0
 const SPD := [5.0, 12.0, 16.0]
 const STAM := [2.0, -0.6, -3.5]
 const GAME_MIN_S := 131.0
@@ -143,6 +146,7 @@ func _ready() -> void:
 		q_opts[i].pressed.connect(func(): answer(["A", "B", "C"][idx]))
 	q_continue.pressed.connect(continue_quiz)
 	build_ui()
+	setup_bg()
 	show_page("title")
 
 func build_ui() -> void:
@@ -260,6 +264,75 @@ func show_page(n: String) -> void:
 		refresh_esc()
 	AudioMan.set_bgm_for(n)
 
+
+func setup_bg() -> void:
+	var sc = load("res://assets/art/bg/playground.tscn")
+	if sc == null:
+		return
+	bg = sc.instantiate()
+	add_child(bg)
+	var layer: TileMapLayer = null
+	for c in bg.get_children():
+		if c is TileMapLayer:
+			layer = c
+			break
+	if layer == null:
+		return
+	var ur: Rect2i = layer.get_used_rect()
+	var ts: Vector2i = layer.tile_set.tile_size
+	var grass_sid := -1
+	var track_sid := -1
+	for sid in layer.tile_set.get_source_count():
+		var src = layer.tile_set.get_source(sid)
+		if src and src.texture:
+			var fn: String = src.texture.resource_path.get_file()
+			if fn.contains("Grass Spring"):
+				grass_sid = sid
+			elif fn.contains("world_tileset"):
+				track_sid = sid
+	if grass_sid < 0 or track_sid < 0:
+		return
+	var cx: int = ur.position.x + ur.size.x / 2
+	var runs := []
+	var cur: Array = []
+	for y in range(ur.position.y, ur.position.y + ur.size.y):
+		if layer.get_cell_source_id(Vector2i(cx, y)) == grass_sid:
+			cur.append(y)
+		elif cur.size() > 0:
+			runs.append(cur)
+			cur = []
+	if cur.size() > 0:
+		runs.append(cur)
+	if runs.size() < 4:
+		return
+	var top0: int = runs[0][runs[0].size() - 1] + 1
+	var top1: int = runs[1][0] - 1
+	var bot0: int = runs[2][runs[2].size() - 1] + 1
+	var bot1: int = runs[3][0] - 1
+	var minx := 99999
+	var maxx := -99999
+	for y in range(ur.position.y, ur.position.y + ur.size.y):
+		for x in range(ur.position.x, ur.position.x + ur.size.x):
+			if layer.get_cell_source_id(Vector2i(x, y)) == track_sid:
+				minx = mini(minx, x)
+				maxx = maxi(maxx, x)
+	var ro_px: float = (bot1 - top0 + 1) * ts.y / 2.0
+	var band_px: float = (top1 - top0 + 1) * ts.y
+	var lane_px: float = band_px / 5.0
+	var rg_px: float = ro_px - band_px + lane_px * 2.5
+	var lc_px: float = (maxx - minx + 1) * ts.x - 2.0 * ro_px
+	var q: float = lc_px / rg_px
+	R_M = 400.0 / (2.0 * q + TAU)
+	L_M = q * R_M
+	PX = rg_px / R_M
+	LANE_W = lane_px / PX
+	var art_c := Vector2((minx + maxx + 1) * ts.x / 2.0, (top0 + bot1 + 1) * ts.y / 2.0)
+	bg.scale = Vector2.ONE
+	bg.position = CENTER - art_c
+	has_bg = true
+	fx = Node2D.new()
+	add_child(fx)
+	fx.draw.connect(_on_fx_draw)
 func perimeter() -> float:
 	return LAP_M
 
@@ -469,6 +542,8 @@ func _process(delta: float) -> void:
 				open_semester("auto")
 	_refresh_hud()
 	queue_redraw()
+	if fx:
+		fx.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -950,66 +1025,68 @@ func mrect(x0: float, y0: float, x1: float, y1: float) -> Rect2:
 	return Rect2(CENTER + Vector2(x0, y0) * PX, Vector2(x1 - x0, y1 - y0) * PX)
 
 func _draw() -> void:
-	draw_rect(Rect2(-200, -200, 1680, 1120), Color(0.10, 0.22, 0.12))
-	draw_colored_polygon(ring(BAND), Color(0.72, 0.25, 0.22))
-	draw_colored_polygon(ring(-BAND), Color(0.20, 0.45, 0.22))
-	draw_polyline(ring(BAND), Color(1, 1, 1, 0.9), 2.0)
-	draw_polyline(ring(-BAND), Color(1, 1, 1, 0.9), 2.0)
-	draw_polyline(ring(-1.5), Color(1, 1, 1, 0.85), 2.0)
-	draw_polyline(ring(1.5), Color(1, 1, 1, 0.85), 2.0)
-	var fw := Color(1, 1, 1, 0.9)
-	draw_rect(mrect(-52.5, -30, 52.5, 30), fw, false, 2.0)
-	draw_line(CENTER + Vector2(0, -30) * PX, CENTER + Vector2(0, 30) * PX, fw, 2.0)
-	draw_circle(CENTER, 9.15 * PX, fw, false, 2.0)
-	draw_circle(CENTER, 1.0 * PX, fw)
-	draw_rect(mrect(-52.5, -20.16, -36.0, 20.16), fw, false, 2.0)
-	draw_rect(mrect(36.0, -20.16, 52.5, 20.16), fw, false, 2.0)
-	draw_rect(mrect(-52.5, -9.16, -47.0, 9.16), fw, false, 2.0)
-	draw_rect(mrect(47.0, -9.16, 52.5, 9.16), fw, false, 2.0)
-	draw_line(track_pos(S0, -BAND), track_pos(S0, BAND), Color.WHITE, 4.0)
-	for i in 3:
-		if not point_done[i]:
-			var mp := track_pos(S0 + POINTS[i], 0.0)
-			draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
-			draw_string(ThemeDB.fallback_font, mp + Vector2(-8, -14), "卡", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-	for i in 3:
-		var dc := Vector2(1180 + i * 26, 70)
-		draw_circle(dc, 10.0, Color(0.8, 0.2, 0.2) if i < dango else Color(0.3, 0.3, 0.3, 0.6))
-	draw_line(Vector2(1170, 70), Vector2(1242, 70), Color(0.6, 0.4, 0.2), 3.0)
-	# 大串签 27 颗
-	for i in 27:
-		var bc := Vector2(316 + i * 24, 36)
-		draw_circle(bc, 7.0, Color(0.85, 0.3, 0.25) if i < valid_count else Color(0.35, 0.35, 0.35, 0.5))
-	draw_line(Vector2(308, 36), Vector2(972, 36), Color(0.6, 0.4, 0.2), 2.0)
-	# 事件层 NPC
+	draw_rect(Rect2(-200, -200, 1680, 1120), Color(0.494, 0.769, 0.416) if has_bg else Color(0.10, 0.22, 0.12))
+
+func _on_fx_draw() -> void:
+	var ci: CanvasItem = fx
+	if not has_bg:
+		ci.draw_colored_polygon(ring(BAND), Color(0.72, 0.25, 0.22))
+		ci.draw_colored_polygon(ring(-BAND), Color(0.20, 0.45, 0.22))
+		ci.draw_polyline(ring(BAND), Color(1, 1, 1, 0.9), 2.0)
+		ci.draw_polyline(ring(-BAND), Color(1, 1, 1, 0.9), 2.0)
+		ci.draw_polyline(ring(-1.5), Color(1, 1, 1, 0.85), 2.0)
+		ci.draw_polyline(ring(1.5), Color(1, 1, 1, 0.85), 2.0)
+		var fw := Color(1, 1, 1, 0.9)
+		ci.draw_rect(mrect(-52.5, -30, 52.5, 30), fw, false, 2.0)
+		ci.draw_line(CENTER + Vector2(0, -30) * PX, CENTER + Vector2(0, 30) * PX, fw, 2.0)
+		ci.draw_circle(CENTER, 9.15 * PX, fw, false, 2.0)
+		ci.draw_circle(CENTER, 1.0 * PX, fw)
+		ci.draw_rect(mrect(-52.5, -20.16, -36.0, 20.16), fw, false, 2.0)
+		ci.draw_rect(mrect(36.0, -20.16, 52.5, 20.16), fw, false, 2.0)
+		ci.draw_rect(mrect(-52.5, -9.16, -47.0, 9.16), fw, false, 2.0)
+		ci.draw_rect(mrect(47.0, -9.16, 52.5, 9.16), fw, false, 2.0)
+		ci.draw_line(track_pos(S0, -BAND), track_pos(S0, BAND), Color.WHITE, 4.0)
 	if run_index >= 19:
 		var z0 := track_pos(S0 + sports_zone_s, -1.0)
 		var z1 := track_pos(S0 + sports_zone_s + ZONE_LEN, -1.0)
-		draw_line(z0, z1, Color(1, 0.2, 0.2, 0.5), 10.0)
+		ci.draw_line(z0, z1, Color(1, 0.2, 0.2, 0.5), 10.0)
 	for n in npcs:
 		var nc := track_pos(S0 + float(n.s), (float(n.lane) - 1.0) * LANE_W)
 		match n.type:
-			"walker": draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
-			"jogger": draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
-			"cyclist": draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
+			"walker": ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
+			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
+			"cyclist": ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
 			"couple":
-				draw_circle(nc + Vector2(-6, 0), 8.0, Color(1.0, 0.5, 0.7))
-				draw_circle(nc + Vector2(6, 0), 8.0, Color(0.9, 0.4, 0.6))
+				ci.draw_circle(nc + Vector2(-6, 0), 8.0, Color(1.0, 0.5, 0.7))
+				ci.draw_circle(nc + Vector2(6, 0), 8.0, Color(0.9, 0.4, 0.6))
 				if n.kiss:
-					draw_circle(nc + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
-			"sports": draw_circle(nc, 11.0, Color(0.8, 0.1, 0.1))
-			"shouter": draw_circle(nc, 10.0, Color(0.9, 0.3, 0.2))
+					ci.draw_circle(nc + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
+			"sports": ci.draw_circle(nc, 11.0, Color(0.8, 0.1, 0.1))
+			"shouter": ci.draw_circle(nc, 10.0, Color(0.9, 0.3, 0.2))
 			"stinky":
-				draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
-				draw_circle(nc, 9.0, Color(0.45, 0.65, 0.25))
+				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
+				ci.draw_circle(nc, 9.0, Color(0.45, 0.65, 0.25))
+	for i in 3:
+		if not point_done[i]:
+			var mp := track_pos(S0 + POINTS[i], 0.0)
+			ci.draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
+			ci.draw_string(ThemeDB.fallback_font, mp + Vector2(-8, -14), "卡", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+	for i in 3:
+		var dc := Vector2(1180 + i * 26, 70)
+		ci.draw_circle(dc, 10.0, Color(0.8, 0.2, 0.2) if i < dango else Color(0.3, 0.3, 0.3, 0.6))
+	ci.draw_line(Vector2(1170, 70), Vector2(1242, 70), Color(0.6, 0.4, 0.2), 3.0)
+	for i in 27:
+		var bc := Vector2(316 + i * 24, 36)
+		ci.draw_circle(bc, 7.0, Color(0.85, 0.3, 0.25) if i < valid_count else Color(0.35, 0.35, 0.35, 0.5))
+	ci.draw_line(Vector2(308, 36), Vector2(972, 36), Color(0.6, 0.4, 0.2), 2.0)
 	var off := (lane_f - 1.0) * LANE_W
 	var c := track_pos(S0 + dist, off)
 	if stinky:
-		draw_circle(c, 20.0, Color(0.5, 0.8, 0.3, 0.25))
-	draw_circle(c, 12.0, Color(0.95, 0.85, 0.3) if not bike_on else Color(0.4, 0.7, 1.0))
-	draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
+		ci.draw_circle(c, 20.0, Color(0.5, 0.8, 0.3, 0.25))
+	ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3) if not bike_on else Color(0.4, 0.7, 1.0))
+	ci.draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
 	if object_left > 0.0:
-		draw_circle(c + Vector2(18, 0), 10.0, Color(1.0, 0.6, 0.8))
+		ci.draw_circle(c + Vector2(18, 0), 10.0, Color(1.0, 0.6, 0.8))
 # ---------- 事件层 ----------
 func player_s() -> float:
 	return fposmod(dist, LAP_M)
@@ -1023,12 +1100,9 @@ func spawn_npcs() -> void:
 		tier = 3
 	elif run_index >= 10:
 		tier = 2
-	# 散步者（占道）
 	for i in 2:
 		npcs.append({"type": "walker", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false, "hit_cd": 0.0})
-	# 同向慢跑者（追尾）
 	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0})
-	# 骑车 NPC（超车+保安窗口）
 	npcs.append({"type": "cyclist", "s": fposmod(player_s() - 60.0, LAP_M), "lane": randi() % 3, "speed": 22.0, "passed": false})
 	if tier >= 2:
 		var cl := randi() % 2
@@ -1075,7 +1149,6 @@ func update_npcs(delta: float) -> void:
 			n.hit_cd = float(n.hit_cd) - delta
 		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
 		var gap_behind := fposmod(ps - float(n.s), LAP_M)
-		# 臭玩家：占道 NPC 躲行
 		if stinky and not bool(n.get("dodged", true)) and gap_ahead < 15.0 and (int(n.lane) == lane or (n.type == "couple" and int(n.lane) + 1 == lane)):
 			n.lane = clampi(int(n.lane) + (1 if int(n.lane) < 2 else -1), 0, 2)
 			n.dodged = true
