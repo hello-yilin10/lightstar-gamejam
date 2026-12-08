@@ -9,8 +9,8 @@ const R_M := 36.5
 const L_M := (400.0 - TAU * 36.5) / 2.0
 const LANE_W := 3.0
 const BAND := 4.5
-const PX := 5.2
-const CENTER := Vector2(480, 320)
+const PX := 6.8
+const CENTER := Vector2(640, 360)
 const S0 := L_M / 2.0
 const SPD := [5.0, 12.0, 16.0]
 const STAM := [2.0, -0.6, -3.5]
@@ -146,80 +146,86 @@ func _ready() -> void:
 	show_page("title")
 
 func build_ui() -> void:
+	hud_semester = $HUD/Semester
+	ui.event_label = $HUD/Event
+	$Quiz/Panel.theme = ui_theme
 	ui_theme = Theme.new()
 	var sf := SystemFont.new()
 	sf.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
 	ui_theme.default_font = sf
-	hud_semester = mk_label($HUD, "学期剩余 90'00\"", Vector2(400, 12), Vector2(560, 40), 20)
-	ui.event_label = mk_label($HUD, "", Vector2(300, 200), Vector2(600, 40), 22)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.11, 0.12, 0.15, 1.0)
+	ui_theme.set_stylebox("panel", "Panel", sb)
 	# 标题页
-	var t := mk_page("title")
-	ui.title_card = mk_label(t, "【开场卡占位】本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Vector2(60, 120), Vector2(840, 120), 26)
-	mk_label(t, "校园跑「串」", Vector2(60, 50), Vector2(600, 60), 40)
-	mk_label(t, "←→变道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　R重开", Vector2(60, 260), Vector2(860, 60), 18)
-	mk_label(t, "字体：缝合像素字体 OFL-1.1 · 音乐音效免费库 · 主角场景 B/C 原创", Vector2(60, 560), Vector2(860, 40), 14)
-	mk_button(t, "开始跑", Vector2(60, 340), Vector2(220, 56), start_run)
+	var tp := mk_page("title")
+	mk_label(tp, "校园跑「串」", Rect2(0.05, 0.06, 0.60, 0.14), 40)
+	ui.title_card = mk_label(tp, "【开场卡占位】本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Rect2(0.05, 0.18, 0.95, 0.32), 26)
+	mk_label(tp, "←→变道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.05, 0.38, 0.95, 0.46), 18)
+	mk_button(tp, "开始跑", Rect2(0.05, 0.50, 0.25, 0.58), start_run)
+	mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.05, 0.90, 0.95, 0.97), 14)
 	# 单局结算页
-	var s := mk_page("settle")
-	ui.settle_head = mk_label(s, "", Vector2(60, 60), Vector2(840, 60), 28)
-	ui.settle_body = mk_label(s, "", Vector2(60, 130), Vector2(840, 120), 20)
-	ui.settle_quip = mk_label(s, "", Vector2(60, 260), Vector2(840, 60), 20)
+	var sp := mk_page("settle")
+	ui.settle_head = mk_label(sp, "", Rect2(0.05, 0.08, 0.95, 0.16), 28)
+	ui.settle_body = mk_label(sp, "", Rect2(0.05, 0.18, 0.95, 0.34), 20)
+	ui.settle_quip = mk_label(sp, "", Rect2(0.05, 0.36, 0.95, 0.44), 20)
 	ui.buff_btns = []
 	for i in 3:
 		var k := i
-		ui.buff_btns.append(mk_button(s, ["提速+10%（永久叠）", "耐力上限+10（永久叠）", "臭臭的人变少（永久叠）"][i], Vector2(60 + i * 290, 340), Vector2(270, 56), func(): apply_buff_choice(k)))
-	mk_button(s, "继续 → 恢复", Vector2(60, 430), Vector2(240, 56), open_recovery)
+		ui.buff_btns.append(mk_button(sp, ["提速+10%（永久叠）", "耐力上限+10（永久叠）", "臭臭的人变少（永久叠）"][i], Rect2(0.05 + i * 0.31, 0.48, 0.34 + i * 0.31, 0.56), func(): apply_buff_choice(k)))
+	mk_button(sp, "继续 → 恢复", Rect2(0.05, 0.62, 0.28, 0.70), open_recovery)
 	# 恢复页
-	var r := mk_page("recovery")
-	ui.rec_clock = mk_label(r, "", Vector2(60, 40), Vector2(840, 40), 22)
-	ui.rec_head = mk_label(r, "局间恢复：每件事限一次；大表照流", Vector2(60, 80), Vector2(840, 40), 20)
+	var rp := mk_page("recovery")
+	ui.rec_clock = mk_label(rp, "", Rect2(0.05, 0.04, 0.95, 0.10), 22)
+	ui.rec_head = mk_label(rp, "局间恢复：每件事限一次；大表照流", Rect2(0.05, 0.11, 0.95, 0.17), 20)
 	ui.rec_btns = {}
 	var acts := [["eat", "吃饭 +40精力 / 15s"], ["sleep", "睡觉 +80精力 / 40s"], ["shower_skip", "今天不洗澡（下局臭）/ 0s"], ["cat", "撸猫 +60精力 / 10s"]]
 	for i in acts.size():
 		var a: Array = acts[i]
-		ui.rec_btns[a[0]] = mk_button(r, a[1], Vector2(60 + (i % 2) * 440, 130 + (i / 2) * 64), Vector2(420, 56), func(): recovery_action(a[0]))
-	mk_button(r, "硬扛接着跑 →", Vector2(60, 270), Vector2(240, 56), leave_recovery)
-	ui.shop_head = mk_label(r, "小卖部（金币 %d）" % gold, Vector2(60, 350), Vector2(840, 40), 22)
+		ui.rec_btns[a[0]] = mk_button(rp, a[1], Rect2(0.05 + (i % 2) * 0.47, 0.19 + (i / 2) * 0.10, 0.50 + (i % 2) * 0.47, 0.27 + (i / 2) * 0.10), func(): recovery_action(a[0]))
+	mk_button(rp, "硬扛接着跑 →", Rect2(0.05, 0.42, 0.28, 0.50), leave_recovery)
+	ui.shop_head = mk_label(rp, "小卖部（金币 %d）" % gold, Rect2(0.05, 0.52, 0.95, 0.58), 22)
 	ui.shop_btns = {}
 	var items := ["object", "bike", "shoes", "drink", "soap", "can", "tape"]
 	for i in items.size():
 		var it: String = items[i]
-		ui.shop_btns[it] = mk_button(r, "%s %d币" % [ITEM_NAMES[it], PRICES[it]], Vector2(60 + (i % 4) * 220, 400 + (i / 4) * 64), Vector2(200, 56), func(): buy(it))
+		ui.shop_btns[it] = mk_button(rp, "%s %d币" % [ITEM_NAMES[it], PRICES[it]], Rect2(0.05 + (i % 4) * 0.235, 0.60 + (i / 4) * 0.10, 0.27 + (i % 4) * 0.235, 0.68 + (i / 4) * 0.10), func(): buy(it))
 		ui.shop_btns[it].tooltip_text = ITEM_DESC[it]
-	ui.inv_label = mk_label(r, "", Vector2(60, 540), Vector2(860, 60), 16)
+	ui.inv_label = mk_label(rp, "", Rect2(0.05, 0.82, 0.95, 0.90), 16)
 	# 学期结算页
-	var se := mk_page("semester")
-	ui.sem_head = mk_label(se, "", Vector2(60, 60), Vector2(840, 80), 30)
-	ui.sem_skewer = mk_label(se, "", Vector2(60, 120), Vector2(840, 40), 24)
-	ui.sem_body = mk_label(se, "", Vector2(60, 160), Vector2(840, 160), 20)
-	ui.sem_quip = mk_label(se, "", Vector2(60, 340), Vector2(840, 60), 22)
-	mk_button(se, "再来一学期", Vector2(60, 430), Vector2(240, 56), full_reset)
-	mk_button(se, "回标题", Vector2(320, 430), Vector2(200, 56), func(): show_page("title"))
+	var sep := mk_page("semester")
+	ui.sem_head = mk_label(sep, "", Rect2(0.05, 0.08, 0.95, 0.18), 30)
+	ui.sem_skewer = mk_label(sep, "", Rect2(0.05, 0.18, 0.95, 0.24), 24)
+	ui.sem_body = mk_label(sep, "", Rect2(0.05, 0.26, 0.95, 0.50), 20)
+	ui.sem_quip = mk_label(sep, "", Rect2(0.05, 0.52, 0.95, 0.60), 22)
+	mk_button(sep, "再来一学期", Rect2(0.05, 0.66, 0.28, 0.74), full_reset)
+	mk_button(sep, "回标题", Rect2(0.30, 0.66, 0.50, 0.74), func(): show_page("title"))
 	# Esc 进度面板
-	var e := mk_page("esc")
-	ui.esc_body = mk_label(e, "", Vector2(60, 60), Vector2(840, 260), 20)
-	mk_button(e, "继续跑", Vector2(60, 340), Vector2(200, 56), toggle_esc)
-	ui.early_btn = mk_button(e, "提前结束学期", Vector2(280, 340), Vector2(240, 56), func(): confirm_early = true; refresh_esc())
-	ui.early_confirm = mk_button(e, "不跑了？体育老师可看着你呢。确认交卷", Vector2(60, 410), Vector2(560, 56), func(): open_semester("early"))
+	var ep := mk_page("esc")
+	ui.esc_body = mk_label(ep, "", Rect2(0.05, 0.08, 0.95, 0.45), 20)
+	mk_button(ep, "继续跑", Rect2(0.05, 0.50, 0.25, 0.58), toggle_esc)
+	ui.early_btn = mk_button(ep, "提前结束学期", Rect2(0.28, 0.50, 0.52, 0.58), func(): confirm_early = true; refresh_esc())
+	ui.early_confirm = mk_button(ep, "不跑了？体育老师可看着你呢。确认交卷", Rect2(0.05, 0.62, 0.65, 0.70), func(): open_semester("early"))
 	ui.early_confirm.visible = false
 
 func mk_page(n: String) -> Panel:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var p := Panel.new()
-	p.position = Vector2(0, 0)
-	p.size = Vector2(960, 640)
+	p.anchor_right = 1.0
+	p.anchor_bottom = 1.0
 	p.theme = ui_theme
 	layer.add_child(p)
 	layer.visible = false
 	pages[n] = layer
 	return p
 
-func mk_label(parent: Node, text: String, pos: Vector2, size: Vector2, fsize: int) -> Label:
+func mk_label(parent: Node, text: String, fr: Rect2, fsize: int) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.position = pos
-	l.size = size
+	l.anchor_left = fr.position.x
+	l.anchor_top = fr.position.y
+	l.anchor_right = fr.size.x
+	l.anchor_bottom = fr.size.y
 	l.add_theme_font_size_override("font_size", fsize)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var f := SystemFont.new()
@@ -228,11 +234,13 @@ func mk_label(parent: Node, text: String, pos: Vector2, size: Vector2, fsize: in
 	parent.add_child(l)
 	return l
 
-func mk_button(parent: Node, text: String, pos: Vector2, size: Vector2, cb: Callable) -> Button:
+func mk_button(parent: Node, text: String, fr: Rect2, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.position = pos
-	b.size = size
+	b.anchor_left = fr.position.x
+	b.anchor_top = fr.position.y
+	b.anchor_right = fr.size.x
+	b.anchor_bottom = fr.size.y
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
 	b.add_theme_font_override("font", f)
@@ -240,7 +248,6 @@ func mk_button(parent: Node, text: String, pos: Vector2, size: Vector2, cb: Call
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
-
 func show_page(n: String) -> void:
 	page = n
 	for k in pages:
@@ -465,10 +472,17 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11:
+			var wm := DisplayServer.window_get_mode()
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if wm == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			return
+		if event.keycode == KEY_F9:
+			get_viewport().get_texture().get_image().save_png("D:/Codex/项目/光star/全屏验证.png")
+			return
 		if event.keycode == KEY_M:
 			toggle_mute()
 			return
-		if event.keycode == KEY_ESCAPE and page == "run" and not quiz_open:
+		if event.keycode == KEY_ESCAPE and (page == "run" or page == "esc") and not quiz_open:
 			toggle_esc()
 			return
 		if page != "run" or quiz_open or esc_open:
@@ -936,7 +950,7 @@ func mrect(x0: float, y0: float, x1: float, y1: float) -> Rect2:
 	return Rect2(CENTER + Vector2(x0, y0) * PX, Vector2(x1 - x0, y1 - y0) * PX)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Vector2(960, 640)), Color(0.10, 0.22, 0.12))
+	draw_rect(Rect2(-200, -200, 1680, 1120), Color(0.10, 0.22, 0.12))
 	draw_colored_polygon(ring(BAND), Color(0.72, 0.25, 0.22))
 	draw_colored_polygon(ring(-BAND), Color(0.20, 0.45, 0.22))
 	draw_polyline(ring(BAND), Color(1, 1, 1, 0.9), 2.0)
@@ -959,14 +973,14 @@ func _draw() -> void:
 			draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
 			draw_string(ThemeDB.fallback_font, mp + Vector2(-8, -14), "卡", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	for i in 3:
-		var dc := Vector2(880 + i * 26, 60)
+		var dc := Vector2(1180 + i * 26, 70)
 		draw_circle(dc, 10.0, Color(0.8, 0.2, 0.2) if i < dango else Color(0.3, 0.3, 0.3, 0.6))
-	draw_line(Vector2(870, 60), Vector2(942, 60), Color(0.6, 0.4, 0.2), 3.0)
+	draw_line(Vector2(1170, 70), Vector2(1242, 70), Color(0.6, 0.4, 0.2), 3.0)
 	# 大串签 27 颗
 	for i in 27:
-		var bc := Vector2(200 + i * 21, 100)
+		var bc := Vector2(316 + i * 24, 36)
 		draw_circle(bc, 7.0, Color(0.85, 0.3, 0.25) if i < valid_count else Color(0.35, 0.35, 0.35, 0.5))
-	draw_line(Vector2(192, 100), Vector2(766, 100), Color(0.6, 0.4, 0.2), 2.0)
+	draw_line(Vector2(308, 36), Vector2(972, 36), Color(0.6, 0.4, 0.2), 2.0)
 	# 事件层 NPC
 	if run_index >= 19:
 		var z0 := track_pos(S0 + sports_zone_s, -1.0)
