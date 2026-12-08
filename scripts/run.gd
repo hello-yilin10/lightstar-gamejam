@@ -1025,7 +1025,7 @@ func mrect(x0: float, y0: float, x1: float, y1: float) -> Rect2:
 	return Rect2(CENTER + Vector2(x0, y0) * PX, Vector2(x1 - x0, y1 - y0) * PX)
 
 func _draw() -> void:
-	draw_rect(Rect2(-200, -200, 1680, 1120), Color(0.494, 0.769, 0.416) if has_bg else Color(0.10, 0.22, 0.12))
+	draw_rect(Rect2(-200, -200, 1680, 1120), Color(0.475, 0.749, 0.337) if has_bg else Color(0.10, 0.22, 0.12))
 
 func _on_fx_draw() -> void:
 	var ci: CanvasItem = fx
