@@ -11,6 +11,8 @@ var LANE_W := 3.0
 const BAND := 4.5
 var PX := 6.8
 var has_bg := false
+var lane_offs := [-3.0, 0.0, 3.0]
+var lane_offs_px_cache := []
 var bg: Node2D
 var fx: Node2D
 const CENTER := Vector2(640, 360)
@@ -164,7 +166,7 @@ func build_ui() -> void:
 	var tp := mk_page("title")
 	mk_label(tp, "校园跑「串」", Rect2(0.05, 0.06, 0.60, 0.14), 40)
 	ui.title_card = mk_label(tp, "【开场卡占位】本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Rect2(0.05, 0.18, 0.95, 0.32), 26)
-	mk_label(tp, "←→变道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.05, 0.38, 0.95, 0.46), 18)
+	mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.05, 0.38, 0.95, 0.46), 18)
 	mk_button(tp, "开始跑", Rect2(0.05, 0.50, 0.25, 0.58), start_run)
 	mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.05, 0.90, 0.95, 0.97), 14)
 	# 单局结算页
@@ -319,26 +321,35 @@ func setup_bg() -> void:
 	var ro_px: float = (bot1 - top0 + 1) * ts.y / 2.0
 	var band_px: float = (top1 - top0 + 1) * ts.y
 	#  painted 分道：白内线 atlas(0,9) 之间的中线才是道中心
-	var whites := []
+	# 粉面 run = 一条画道；取每 run 中线，内道在前
+	var runs_px := []
+	var run_start := -1
 	for y in range(top0, top1 + 1):
-		if layer.get_cell_atlas_coords(Vector2i(cx, y)) == Vector2i(0, 9):
-			whites.append((y + 0.5) * ts.y)
+		var a: Vector2i = layer.get_cell_atlas_coords(Vector2i(cx, y))
+		var is_pink := a == Vector2i(2, 11)
+		if is_pink and run_start < 0:
+			run_start = y
+		elif not is_pink and run_start >= 0:
+			runs_px.append((run_start + y) * ts.y / 2.0)
+			run_start = -1
+	if run_start >= 0:
+		runs_px.append((run_start + top1 + 1) * ts.y / 2.0)
+	var cy_px: float = (top0 + bot1 + 1) * ts.y / 2.0
 	var lane_px: float = band_px / 3.0
 	var rg_px: float = ro_px - band_px / 2.0
-	if whites.size() >= 2:
-		var c0: float = (top0 + 0.5) * ts.y
-		var c3: float = (top1 + 0.5) * ts.y
-		var l0: float = (c0 + whites[0]) / 2.0
-		var l1: float = (whites[0] + whites[1]) / 2.0
-		var l2: float = (whites[1] + c3) / 2.0
-		lane_px = l1 - l0
-		rg_px = (top0 + bot1 + 1) * ts.y / 2.0 - l1
-	var lc_px: float = (maxx - minx + 1) * ts.x - 2.0 * ro_px
+	if runs_px.size() >= 3:
+		var offs_px := [runs_px[2] - cy_px, runs_px[1] - cy_px, runs_px[0] - cy_px]
+		lane_px = offs_px[1] - offs_px[0]
+		rg_px = -offs_px[1]
+		lane_offs_px_cache = offs_px
+	var lc_px: float = (maxx - minx + 1) * ts.x - 2.0 * rg_px
 	var q: float = lc_px / rg_px
 	R_M = 400.0 / (2.0 * q + TAU)
 	L_M = q * R_M
 	PX = rg_px / R_M
 	LANE_W = lane_px / PX
+	if lane_offs_px_cache.size() == 3:
+		lane_offs = [lane_offs_px_cache[0] / PX, lane_offs_px_cache[1] / PX, lane_offs_px_cache[2] / PX]
 	var art_c := Vector2((minx + maxx + 1) * ts.x / 2.0, (top0 + bot1 + 1) * ts.y / 2.0)
 	bg.scale = Vector2.ONE
 	bg.position = CENTER - art_c
@@ -346,6 +357,11 @@ func setup_bg() -> void:
 	fx = Node2D.new()
 	add_child(fx)
 	fx.draw.connect(_on_fx_draw)
+func lane_off(f: float) -> float:
+	if f <= 1.0:
+		return lerpf(lane_offs[0], lane_offs[1], f)
+	return lerpf(lane_offs[1], lane_offs[2], f - 1.0)
+
 func perimeter() -> float:
 	return LAP_M
 
@@ -984,7 +1000,7 @@ func _refresh_hud() -> void:
 	if msg != "":
 		st += "　" + msg
 	hud_state.text = st
-	var keys := "←→变道　↓走/跑　Shift冲刺　Esc面板　R重开"
+	var keys := "←向内道　→向外道　↓走/跑　Shift冲刺　Esc面板　R重开"
 	if inventory.bike > 0 and not bike_confiscated:
 		keys += "　B自行车"
 	if inventory.object > 0:
@@ -1010,7 +1026,7 @@ func _refresh_hud() -> void:
 
 func track_pos(s_m: float, off_m: float) -> Vector2:
 	var s := fposmod(s_m, LAP_M)
-	var r := R_M + off_m
+	var r := (-off_m) if has_bg else (R_M + off_m)
 	var p: Vector2
 	if s < L_M:
 		p = Vector2(-L_M / 2.0 + s, -r)
@@ -1060,11 +1076,11 @@ func _on_fx_draw() -> void:
 		ci.draw_rect(mrect(47.0, -9.16, 52.5, 9.16), fw, false, 2.0)
 		ci.draw_line(track_pos(S0, -BAND), track_pos(S0, BAND), Color.WHITE, 4.0)
 	if run_index >= 19:
-		var z0 := track_pos(S0 + sports_zone_s, -1.0)
-		var z1 := track_pos(S0 + sports_zone_s + ZONE_LEN, -1.0)
+		var z0 := track_pos(S0 + sports_zone_s, lane_offs[0])
+		var z1 := track_pos(S0 + sports_zone_s + ZONE_LEN, lane_offs[0])
 		ci.draw_line(z0, z1, Color(1, 0.2, 0.2, 0.5), 10.0)
 	for n in npcs:
-		var nc := track_pos(S0 + float(n.s), (float(n.lane) - 1.0) * LANE_W)
+		var nc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 		match n.type:
 			"walker": ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
 			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
@@ -1081,7 +1097,7 @@ func _on_fx_draw() -> void:
 				ci.draw_circle(nc, 9.0, Color(0.45, 0.65, 0.25))
 	for i in 3:
 		if not point_done[i]:
-			var mp := track_pos(S0 + POINTS[i], 0.0)
+			var mp := track_pos(S0 + POINTS[i], lane_offs[1])
 			ci.draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
 			ci.draw_string(ThemeDB.fallback_font, mp + Vector2(-8, -14), "卡", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	for i in 3:
@@ -1092,8 +1108,7 @@ func _on_fx_draw() -> void:
 		var bc := Vector2(316 + i * 24, 36)
 		ci.draw_circle(bc, 7.0, Color(0.85, 0.3, 0.25) if i < valid_count else Color(0.35, 0.35, 0.35, 0.5))
 	ci.draw_line(Vector2(308, 36), Vector2(972, 36), Color(0.6, 0.4, 0.2), 2.0)
-	var off := (lane_f - 1.0) * LANE_W
-	var c := track_pos(S0 + dist, off)
+	var c := track_pos(S0 + dist, lane_off(lane_f))
 	if stinky:
 		ci.draw_circle(c, 20.0, Color(0.5, 0.8, 0.3, 0.25))
 	ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3) if not bike_on else Color(0.4, 0.7, 1.0))
