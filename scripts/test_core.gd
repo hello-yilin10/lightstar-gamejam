@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var s = load("res://scenes/main.tscn").instantiate()
 	root.add_child(s)
 	await process_frame
+	s.npcs_enabled = false
 	s.checkpoints_enabled = false
 	# 跑：前进+耗精力
 	s.simulate(1.0)

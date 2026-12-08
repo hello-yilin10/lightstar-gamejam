@@ -10,6 +10,7 @@ func _initialize() -> void:
 	var s = load("res://scenes/main.tscn").instantiate()
 	root.add_child(s)
 	await process_frame
+	s.npcs_enabled = false
 	check(s.bank.size() >= 34, "题库按块解析 >=34 题，实际 %d" % s.bank.size())
 	var eff_count := 0
 	for q in s.bank:

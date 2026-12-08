@@ -10,6 +10,7 @@ func _initialize() -> void:
 	var s = load("res://scenes/main.tscn").instantiate()
 	root.add_child(s)
 	await process_frame
+	s.npcs_enabled = false
 	check(s.page == "title", "启动在标题页")
 	s.start_run()
 	s.checkpoints_enabled = false

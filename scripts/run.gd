@@ -83,6 +83,20 @@ var msg_t := 0.0
 var cat_here := false
 var recovery_used := {}
 var debug_bike_present := false
+# 事件层 T08/T11
+var npcs := []
+var npcs_enabled := true
+var event_window := 0.0
+var event_cyclist: Dictionary = {}
+var stagger_t := 0.0
+var security_summons := 0
+var zone_hit := false
+var warn_said := false
+var sports_zone_s := 200.0
+const ZONE_LEN := 60.0
+const COLLIDE_STAM := 25.0   # TUNING 体育生撞伤（重）
+const REAR_STAM := 10.0      # TUNING 追尾
+const AURA_MULT := 1.8       # TUNING 臭光环耗精倍数
 # 题库/答题
 var bank: Array = []
 var used_ids := []
@@ -121,6 +135,7 @@ func _ready() -> void:
 
 func build_ui() -> void:
 	hud_semester = mk_label($HUD, "学期剩余 90'00\"", Vector2(400, 12), Vector2(560, 40), 20)
+	ui.event_label = mk_label($HUD, "", Vector2(300, 200), Vector2(600, 40), 22)
 	# 标题页
 	var t := mk_page("title")
 	ui.title_card = mk_label(t, "【开场卡占位】本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Vector2(60, 120), Vector2(840, 120), 26)
@@ -258,6 +273,13 @@ func start_run() -> void:
 	used_ids = []; quiz_open = false
 	pending_mile_gold = 0.0; mile_acc = 0.0
 	run_gold_start = gold
+	security_summons = 0
+	zone_hit = false
+	warn_said = false
+	stagger_t = 0.0
+	event_window = 0.0
+	event_cyclist = {}
+	spawn_npcs()
 	esc_open = false; confirm_early = false
 	show_page("run")
 	queue_redraw()
@@ -335,12 +357,16 @@ func simulate(delta: float) -> void:
 	elapsed += delta
 	semester_elapsed += delta
 	var sp := speed_now()
+	if stagger_t > 0.0:
+		stagger_t -= delta
+		sp *= 0.5
+	sp = block_speed(sp)
 	var idx := 2 if (sprint and stamina > 0.0) else mode
 	var rate: float = STAM[idx]
 	if object_left > 0.0 or bike_on:
 		rate = 0.0
 	elif rate < 0.0:
-		rate *= drain_mult
+		rate *= drain_mult * aura_factor()
 	stamina = clampf(stamina + rate * delta, 0.0, stamina_cap)
 	if stamina <= 0.0:
 		failed = true; fail_reason = "瘫倒"; pending_mile_gold = 0.0; return
@@ -355,6 +381,7 @@ func simulate(delta: float) -> void:
 		mile_acc -= 100.0
 		pending_mile_gold += 2.0
 	lane_f = lerpf(lane_f, float(lane), minf(1.0, delta * 10.0))
+	update_npcs(delta)
 	if checkpoints_enabled and dist < LAP_M:
 		for i in 3:
 			if not point_done[i] and dist >= POINTS[i]:
@@ -423,6 +450,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_O: deploy_object()
 			KEY_1: use_drink()
 			KEY_2: use_soap()
+			KEY_E: do_e()
 			KEY_R: start_run()
 
 func toggle_esc() -> void:
@@ -799,6 +827,10 @@ func _refresh_hud() -> void:
 	if inventory.soap > 0:
 		keys += "　2肥皂"
 	hud_keys.text = keys
+	if event_window > 0.0:
+		ui.event_label.text = "骑车超车！按 E 召唤保安（%.1fs）" % event_window
+	else:
+		ui.event_label.text = ""
 	hud_warn.visible = warning
 	hud_warn.modulate = Color(1, 0.3, 0.3) if int(elapsed * 4) % 2 == 0 else Color(1, 0.6, 0.6)
 	if finished:
@@ -867,6 +899,27 @@ func _draw() -> void:
 		var bc := Vector2(200 + i * 21, 100)
 		draw_circle(bc, 7.0, Color(0.85, 0.3, 0.25) if i < valid_count else Color(0.35, 0.35, 0.35, 0.5))
 	draw_line(Vector2(192, 100), Vector2(766, 100), Color(0.6, 0.4, 0.2), 2.0)
+	# 事件层 NPC
+	if run_index >= 19:
+		var z0 := track_pos(S0 + sports_zone_s, -1.0)
+		var z1 := track_pos(S0 + sports_zone_s + ZONE_LEN, -1.0)
+		draw_line(z0, z1, Color(1, 0.2, 0.2, 0.5), 10.0)
+	for n in npcs:
+		var nc := track_pos(S0 + float(n.s), (float(n.lane) - 1.0) * LANE_W)
+		match n.type:
+			"walker": draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
+			"jogger": draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
+			"cyclist": draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
+			"couple":
+				draw_circle(nc + Vector2(-6, 0), 8.0, Color(1.0, 0.5, 0.7))
+				draw_circle(nc + Vector2(6, 0), 8.0, Color(0.9, 0.4, 0.6))
+				if n.kiss:
+					draw_circle(nc + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
+			"sports": draw_circle(nc, 11.0, Color(0.8, 0.1, 0.1))
+			"shouter": draw_circle(nc, 10.0, Color(0.9, 0.3, 0.2))
+			"stinky":
+				draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
+				draw_circle(nc, 9.0, Color(0.45, 0.65, 0.25))
 	var off := (lane_f - 1.0) * LANE_W
 	var c := track_pos(S0 + dist, off)
 	if stinky:
@@ -875,3 +928,136 @@ func _draw() -> void:
 	draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
 	if object_left > 0.0:
 		draw_circle(c + Vector2(18, 0), 10.0, Color(1.0, 0.6, 0.8))
+# ---------- 事件层 ----------
+func player_s() -> float:
+	return fposmod(dist, LAP_M)
+
+func spawn_npcs() -> void:
+	npcs = []
+	if not npcs_enabled:
+		return
+	var tier := 1
+	if run_index >= 19:
+		tier = 3
+	elif run_index >= 10:
+		tier = 2
+	# 散步者（占道）
+	for i in 2:
+		npcs.append({"type": "walker", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false, "hit_cd": 0.0})
+	# 同向慢跑者（追尾）
+	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0})
+	# 骑车 NPC（超车+保安窗口）
+	npcs.append({"type": "cyclist", "s": fposmod(player_s() - 60.0, LAP_M), "lane": randi() % 3, "speed": 22.0, "passed": false})
+	if tier >= 2:
+		var cl := randi() % 2
+		npcs.append({"type": "couple", "s": randf() * LAP_M, "lane": cl, "speed": 1.2, "kiss": randf() < 0.3, "dodged": false, "intervened": false})
+	if tier >= 3:
+		npcs.append({"type": "sports", "s": sports_zone_s + 30.0, "lane": 0, "speed": 0.0})
+		npcs.append({"type": "shouter", "s": sports_zone_s - 40.0, "lane": 0, "speed": 0.0})
+	var stinky_n := maxi(0, 2 - stinky_reduce_stacks)
+	for i in stinky_n:
+		npcs.append({"type": "stinky", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false})
+
+func block_speed(sp: float) -> float:
+	var ps := player_s()
+	for n in npcs:
+		if n.type in ["walker", "couple", "stinky"]:
+			var lanes := [int(n.lane)]
+			if n.type == "couple":
+				lanes.append(int(n.lane) + 1)
+			if lanes.has(lane):
+				var gap := fposmod(float(n.s) - ps, LAP_M)
+				if gap < 8.0:
+					sp = minf(sp, float(n.speed) + 0.5)
+	return sp
+
+func aura_factor() -> float:
+	var ps := player_s()
+	for n in npcs:
+		if n.type == "stinky":
+			var gap := fposmod(float(n.s) - ps, LAP_M)
+			var dg := minf(gap, LAP_M - gap)
+			if dg < 12.0 and absi(int(n.lane) - lane) <= 1:
+				return AURA_MULT
+	return 1.0
+
+func update_npcs(delta: float) -> void:
+	var ps := player_s()
+	if event_window > 0.0:
+		event_window -= delta
+		if event_window <= 0.0:
+			event_cyclist = {}
+	for n in npcs:
+		n.s = fposmod(float(n.s) + float(n.speed) * delta, LAP_M)
+		if n.has("hit_cd") and float(n.hit_cd) > 0.0:
+			n.hit_cd = float(n.hit_cd) - delta
+		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
+		var gap_behind := fposmod(ps - float(n.s), LAP_M)
+		# 臭玩家：占道 NPC 躲行
+		if stinky and not bool(n.get("dodged", true)) and gap_ahead < 15.0 and (int(n.lane) == lane or (n.type == "couple" and int(n.lane) + 1 == lane)):
+			n.lane = clampi(int(n.lane) + (1 if int(n.lane) < 2 else -1), 0, 2)
+			n.dodged = true
+			say("臭臭生效：对方主动变道躲你。")
+		match n.type:
+			"cyclist":
+				if not bool(n.passed) and gap_ahead < 30.0 and gap_behind > 30.0:
+					n.passed = true
+					event_window = 3.0
+					event_cyclist = n
+			"jogger":
+				if int(n.lane) == lane and gap_ahead < 6.0 and float(n.hit_cd) <= 0.0 and speed_now() > float(n.speed):
+					n.hit_cd = 3.0
+					hit("追尾慢跑者", REAR_STAM)
+			"sports":
+				if not warn_said and ps > sports_zone_s - 70.0 and ps < sports_zone_s:
+					warn_said = true
+					say("体育生喊话：不要跑内道！")
+				if not zone_hit and lane == 0 and ps >= sports_zone_s and ps <= sports_zone_s + ZONE_LEN:
+					zone_hit = true
+					hit("被体育生撞伤", COLLIDE_STAM)
+
+func hit(reason: String, stam: float) -> void:
+	if shield:
+		shield = false
+		say("肌贴挡下：" + reason + "，肌贴报废。")
+		return
+	stamina = clampf(stamina - stam, 0.0, stamina_cap)
+	stagger_t = 1.5
+	say(reason + "，精力-%.0f，踉跄！" % stam)
+	if stamina <= 0.0:
+		failed = true
+		fail_reason = "瘫倒"
+		pending_mile_gold = 0.0
+
+func do_e() -> void:
+	if event_window > 0.0 and not event_cyclist.is_empty():
+		npcs.erase(event_cyclist)
+		event_cyclist = {}
+		event_window = 0.0
+		security_summons += 1
+		stamina = clampf(stamina + 15.0, 0.0, stamina_cap)
+		say("保安拦车成功，得瑟回精力+15。")
+		if security_summons >= 3 and not achievements.has("保安之友"):
+			achievements.append("保安之友")
+		return
+	var ps := player_s()
+	for n in npcs:
+		if n.type == "couple" and not bool(n.intervened):
+			var gap := fposmod(float(n.s) - ps, LAP_M)
+			var dg := minf(gap, LAP_M - gap)
+			var adjacent := lane == int(n.lane) - 1 or lane == int(n.lane) + 2
+			if dg < 12.0 and adjacent:
+				n.intervened = true
+				if bool(n.kiss):
+					if not achievements.has("燃冬主人公"):
+						achievements.append("燃冬主人公")
+					say("你介入了亲嘴现场，成就「燃冬主人公」到账。")
+				else:
+					say("情侣齐刷刷瞪了你一眼，你假装看风景。")
+				return
+	say("E 了个寂寞：附近没有可交互对象。")
+
+func debug_spawn(type: String, s: float, lane_i: int) -> Dictionary:
+	var n := {"type": type, "s": s, "lane": lane_i, "speed": 1.5, "dodged": false, "hit_cd": 0.0, "passed": false, "kiss": false, "intervened": false}
+	npcs.append(n)
+	return n
