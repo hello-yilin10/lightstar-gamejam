@@ -342,7 +342,7 @@ func setup_bg() -> void:
 		lane_px = offs_px[1] - offs_px[0]
 		rg_px = -offs_px[1]
 		lane_offs_px_cache = offs_px
-	var lc_px: float = (maxx - minx + 1) * ts.x - 2.0 * rg_px
+	var lc_px: float = (maxx - minx + 1) * ts.x - 2.0 * ro_px
 	var q: float = lc_px / rg_px
 	R_M = 400.0 / (2.0 * q + TAU)
 	L_M = q * R_M
