@@ -89,6 +89,8 @@ var point_done := [false, false, false]
 var dango := 0
 var msg := ""
 var msg_t := 0.0
+var sem_t := 0.0
+var prev_warning := false
 var cat_here := false
 var recovery_used := {}
 var debug_bike_present := false
@@ -188,6 +190,7 @@ func build_ui() -> void:
 	# 学期结算页
 	var se := mk_page("semester")
 	ui.sem_head = mk_label(se, "", Vector2(60, 60), Vector2(840, 80), 30)
+	ui.sem_skewer = mk_label(se, "", Vector2(60, 120), Vector2(840, 40), 24)
 	ui.sem_body = mk_label(se, "", Vector2(60, 160), Vector2(840, 160), 20)
 	ui.sem_quip = mk_label(se, "", Vector2(60, 340), Vector2(840, 60), 22)
 	mk_button(se, "再来一学期", Vector2(60, 430), Vector2(240, 56), full_reset)
@@ -289,6 +292,7 @@ func start_run() -> void:
 	used_ids = []; quiz_open = false
 	pending_mile_gold = 0.0; mile_acc = 0.0
 	run_gold_start = gold
+	AudioMan.play_voice("start")
 	security_summons = 0
 	zone_hit = false
 	warn_said = false
@@ -442,6 +446,14 @@ func _process(delta: float) -> void:
 					open_settle()
 				if semester_elapsed >= SEMESTER_S or valid_count >= 27:
 					open_semester("auto")
+		"semester":
+			sem_t += delta
+			if valid_count >= 27:
+				var lit := mini(27, int(sem_t * 9.0))
+				ui.sem_skewer.text = "●".repeat(lit) + "○".repeat(27 - lit)
+				ui.sem_head.modulate = Color(1, 0.9, 0.4) if int(sem_t * 6) % 2 == 0 else Color.WHITE
+			else:
+				ui.sem_skewer.text = "●".repeat(valid_count) + "○".repeat(27 - valid_count)
 		"recovery":
 			semester_elapsed += delta
 			ui.rec_clock.text = "学期剩余 %s　精力 %.0f/%.0f　金币 %d" % [fmt_real(SEMESTER_S - semester_elapsed), stamina, stamina_cap, gold]
@@ -452,6 +464,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M:
+			toggle_mute()
+			return
 		if event.keycode == KEY_ESCAPE and page == "run" and not quiz_open:
 			toggle_esc()
 			return
@@ -468,6 +483,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2: use_soap()
 			KEY_E: do_e()
 			KEY_R: start_run()
+
+func toggle_mute() -> void:
+	AudioMan.toggle_mute()
+	say("已静音。" if AudioMan.muted else "声音开。")
 
 func toggle_esc() -> void:
 	esc_open = not esc_open
@@ -497,7 +516,21 @@ func open_settle() -> void:
 			achievements.append("整串大师")
 	ui.settle_head.text = "有效校园跑！" if valid else "本次无效：" + fail_reason
 	ui.settle_body.text = "打卡 %d/3　本局金币 +%d　学期 %d/27\n用时 %s（要求 2'11\"~10'00\"）" % [dango, gold - run_gold_start, valid_count, game_time_str()]
-	ui.settle_quip.text = "整串！三丸子全对，选一个永久buff。" if whole else ("差一点，丸子没串满。" if finished else "跑步部说：下次记得打卡。")
+	if whole:
+		ui.settle_quip.text = "整串！三丸子全对，选一个永久buff。"
+	elif finished:
+		ui.settle_quip.text = "串没满：学分认识你一半。"
+	elif fail_reason == "瘫倒":
+		ui.settle_quip.text = "身体比意志先躺在了跑道上。"
+	elif fail_reason == "慢速警告超时":
+		ui.settle_quip.text = "红闪闪了24秒，你全程目送。"
+	elif fail_reason.begins_with("配速过快"):
+		ui.settle_quip.text = "快过2'11\"，APP怀疑你是体育生替跑。"
+	else:
+		ui.settle_quip.text = "跑步部说：下次记得打卡。"
+	AudioMan.play("fanfare" if finished else "sad")
+	if finished:
+		AudioMan.play_voice("finish")
 	for b in ui.buff_btns:
 		b.visible = whole
 	show_page("settle")
@@ -554,6 +587,7 @@ func recovery_action(act: String) -> void:
 		stinky_next = true
 		say("今天不洗澡，明天臭臭的，别人躲着你跑。")
 	if act == "cat":
+		AudioMan.play("purr")
 		cat_count += 1
 		if cat_count >= 3 and not achievements.has("猫奴"):
 			achievements.append("猫奴")
@@ -565,6 +599,7 @@ func buy(it: String) -> void:
 		return
 	gold -= PRICES[it]
 	inventory[it] += 1
+	AudioMan.play("coin")
 	say("买到%s，背包+1。" % ITEM_NAMES[it])
 	refresh_recovery()
 
@@ -572,6 +607,7 @@ func leave_recovery() -> void:
 	start_run()
 
 func open_semester(reason: String) -> void:
+	sem_t = 0.0
 	var grad := valid_count >= 27
 	if grad:
 		ui.sem_head.text = "毕业快乐，学分到账！"
@@ -584,6 +620,12 @@ func open_semester(reason: String) -> void:
 			tier = "补跑战士"
 		ui.sem_head.text = "学期结束：" + tier
 		ui.sem_quip.text = "你的人生将无人在意这次失败"
+		var tier_line := "体育老师的花名册上，你的名字被圈了红。"
+		if valid_count >= 19:
+			tier_line = "差一个学分，毕业照上少一个你。"
+		elif valid_count >= 10:
+			tier_line = "你跑了一半学期，另一半学期跑你。"
+		ui.sem_body.text += "`n" + tier_line
 	ui.sem_body.text = "有效校园跑 %d / 27（%.0f%%）\n整串 %d 次　金币余 %d\n成就：%s\n%s" % [
 		valid_count, valid_count / 27.0 * 100.0, whole_count, gold,
 		"、".join(achievements) if achievements.size() > 0 else "（暂无）",
@@ -729,11 +771,14 @@ func answer(letter: String) -> void:
 	review_ok = ok
 	if ok:
 		if current_q.type == "effect":
+			AudioMan.play("coin")
 			apply_effect(current_q.effects.get(letter, {}))
 			var e: Dictionary = current_q.effects.get(letter, {})
 			q_review.text = "打卡成功！效果：" + effect_summary(e) + "。" + current_q.analysis_letters.get(letter, current_q.analysis)
 		else:
 			gold += 10
+			AudioMan.play("ding")
+			AudioMan.play_voice("check_ok")
 			q_review.text = "打卡成功！" + current_q.analysis
 		if quiz_point >= 0:
 			point_done[quiz_point] = true
@@ -741,6 +786,8 @@ func answer(letter: String) -> void:
 	else:
 		stamina = clampf(stamina - WRONG_STAM, 0.0, stamina_cap)
 		elapsed += WRONG_TIME
+		AudioMan.play("buzz")
+		AudioMan.play_voice("check_fail")
 		q_review.text = "很遗憾，本次打卡无效。" + current_q.quips.get(letter, "") + " " + current_q.analysis
 		if stamina <= 0.0:
 			failed = true
@@ -761,6 +808,7 @@ func timeout_answer() -> void:
 	review_ok = false
 	stamina = clampf(stamina - WRONG_STAM, 0.0, stamina_cap)
 	elapsed += WRONG_TIME
+	AudioMan.play("buzz")
 	q_review.text = "很遗憾，本次打卡无效（超时）。" + current_q.analysis
 	if stamina <= 0.0:
 		failed = true
@@ -847,6 +895,9 @@ func _refresh_hud() -> void:
 		ui.event_label.text = "骑车超车！按 E 召唤保安（%.1fs）" % event_window
 	else:
 		ui.event_label.text = ""
+	if warning and not prev_warning:
+		AudioMan.play("alarm")
+	prev_warning = warning
 	hud_warn.visible = warning
 	hud_warn.modulate = Color(1, 0.3, 0.3) if int(elapsed * 4) % 2 == 0 else Color(1, 0.6, 0.6)
 	if finished:
@@ -1039,6 +1090,7 @@ func hit(reason: String, stam: float) -> void:
 		return
 	stamina = clampf(stamina - stam, 0.0, stamina_cap)
 	stagger_t = 1.5
+	AudioMan.play("thud")
 	say(reason + "，精力-%.0f，踉跄！" % stam)
 	if stamina <= 0.0:
 		failed = true
@@ -1052,6 +1104,7 @@ func do_e() -> void:
 		event_window = 0.0
 		security_summons += 1
 		stamina = clampf(stamina + 15.0, 0.0, stamina_cap)
+		AudioMan.play("whistle")
 		say("保安拦车成功，得瑟回精力+15。")
 		if security_summons >= 3 and not achievements.has("保安之友"):
 			achievements.append("保安之友")

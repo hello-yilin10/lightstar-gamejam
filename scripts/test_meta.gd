@@ -68,6 +68,17 @@ func _initialize() -> void:
 	s.open_semester("early")
 	check(s.page == "semester" and s.ui.sem_head.text.contains("体育重修年"), "提前交卷进学期结算+分档称号")
 	check(s.ui.sem_quip.text.contains("无人在意"), "失败总评语")
+	# 静音开关与毕业演出
+	var am: Node = root.get_node("/root/AudioMan")
+	s.toggle_mute()
+	check(bool(am.muted), "M静音开关生效")
+	s.toggle_mute()
+	check(not bool(am.muted), "再按恢复声音")
+	s.valid_count = 27
+	s.open_semester("auto")
+	s._process(1.0)
+	check(s.ui.sem_skewer.text.contains("●"), "毕业演出串签逐颗点亮")
+	check(s.ui.sem_head.text.contains("毕业快乐"), "毕业变体头文案")
 	s.full_reset()
 	check(s.page == "run" and s.valid_count == 0 and s.gold == 0, "再来一学期全重置")
 	if failures == 0: print("ALL TESTS PASSED")
