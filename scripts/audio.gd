@@ -4,6 +4,7 @@ var muted := false
 var streams := {}
 var players := []
 var bgm: AudioStreamPlayer
+var bgm_title: AudioStream = null
 
 func _ready() -> void:
 	streams["ding"] = tone(880.0, 0.12, 0.5)
@@ -18,6 +19,10 @@ func _ready() -> void:
 	streams["bgm"] = melody([392, 440, 494, 440, 392, 330, 392, 440], 0.25)
 	streams["bgm"].loop_mode = AudioStreamWAV.LOOP_FORWARD
 	streams["bgm"].loop_end = streams["bgm"].data.size() / 2
+	var ts = load("res://assets/audio/bgm_title.mp3")
+	if ts:
+		ts.loop = true
+		bgm_title = ts
 	bgm = AudioStreamPlayer.new()
 	bgm.stream = streams["bgm"]
 	bgm.volume_db = -14.0
@@ -100,6 +105,13 @@ func play_voice(key: String) -> void:
 				p.stream = s
 				p.play()
 				return
+
+func set_bgm_for(page: String) -> void:
+	# 标题页用用户提供的《主界面》；跑页及其余页暂用占位旋律，等组员真曲
+	var want: AudioStream = bgm_title if (page == "title" and bgm_title != null) else streams["bgm"]
+	if bgm.stream != want:
+		bgm.stream = want
+		bgm.play()
 
 func toggle_mute() -> void:
 	muted = not muted

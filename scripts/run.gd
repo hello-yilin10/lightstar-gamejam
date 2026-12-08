@@ -251,6 +251,7 @@ func show_page(n: String) -> void:
 		refresh_recovery()
 	if n == "esc":
 		refresh_esc()
+	AudioMan.set_bgm_for(n)
 
 func perimeter() -> float:
 	return LAP_M

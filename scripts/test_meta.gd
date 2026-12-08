@@ -70,6 +70,13 @@ func _initialize() -> void:
 	check(s.ui.sem_quip.text.contains("无人在意"), "失败总评语")
 	# 静音开关与毕业演出
 	var am: Node = root.get_node("/root/AudioMan")
+	check(am.bgm_title != null, "标题页《主界面》mp3已加载")
+	am.set_bgm_for("title")
+	var t_stream: AudioStream = am.bgm.stream
+	am.set_bgm_for("run")
+	check(am.bgm.stream != t_stream, "标题页与跑页BGM切换")
+	am.set_bgm_for("title")
+	check(am.bgm.stream == t_stream, "切回标题页恢复《主界面》")
 	s.toggle_mute()
 	check(bool(am.muted), "M静音开关生效")
 	s.toggle_mute()
