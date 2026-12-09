@@ -212,7 +212,7 @@ func build_ui() -> void:
 	ui.title_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.title_card.add_theme_constant_override("outline_size", 4)
 	ui.title_card.add_theme_color_override("font_outline_color", INK_C)
-	ui.start_btn = mk_button(tp, "开始跑", Rect2(0.42, 0.90, 0.58, 0.9667), start_run)
+	ui.start_btn = mk_button(tp, "开始跑", Rect2(0.42, 0.9222, 0.58, 0.9889), start_run)
 	ui.start_btn.add_theme_font_size_override("font_size", 24)
 	var sbn := StyleBoxFlat.new()
 	sbn.bg_color = INK_C
@@ -230,12 +230,16 @@ func build_ui() -> void:
 	ui.start_btn.add_theme_stylebox_override("pressed", sbp)
 	ui.start_btn.add_theme_color_override("font_color", Color.WHITE)
 	ui.start_btn.add_theme_color_override("font_hover_color", GOLD_C)
-	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.9667, 0.98, 0.9833), 12)
+	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.845, 0.98, 0.87), 12)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
-	var cred := mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.02, 0.9833, 0.98, 1.0), 12)
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
+	hint.add_theme_constant_override("outline_size", 3)
+	hint.add_theme_color_override("font_outline_color", INK_C)
+	var cred := mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.02, 0.87, 0.98, 0.895), 12)
 	cred.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cred.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	cred.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	cred.add_theme_constant_override("outline_size", 3)
+	cred.add_theme_color_override("font_outline_color", INK_C)
 	apply_pixel(tp)
 	# 单局结算页
 	var sp := mk_page("settle")
