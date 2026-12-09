@@ -18,6 +18,7 @@ var fx: Node2D
 const CENTER := Vector2(640, 360)
 var S0 := L_M / 2.0
 const SPD := [5.0, 12.0, 16.0]
+const CHAR_FPS := [5.0, 9.0, 13.0]   # 走/跑/冲刺 帧率
 const STAM := [2.0, -0.6, -3.5]
 const GAME_MIN_S := 131.0
 const GAME_MAX_S := 600.0
@@ -66,6 +67,9 @@ var achievements := []
 var lane := 1
 var lane_f := 1.0
 var mode := 1
+var char_tex: Texture2D
+var char_sheets := {}
+var char_anim_t := 0.0
 var sprint := false
 var dist := 0.0
 var elapsed := 0.0
@@ -150,6 +154,8 @@ var page_first := true
 
 func _ready() -> void:
 	bank = load_bank()
+	char_tex = load("res://assets/art/char/runner_front.png")
+	char_sheets["front"] = char_tex   # 左/右/背面精灵图到位后往 char_sheets 里加
 	for i in 3:
 		var idx := i
 		q_opts[i].pressed.connect(func(): answer(["A", "B", "C"][idx]))
@@ -433,6 +439,7 @@ func setup_bg() -> void:
 	bg.position = CENTER - art_c
 	has_bg = true
 	fx = Node2D.new()
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(fx)
 	fx.draw.connect(_on_fx_draw)
 func lane_off(f: float) -> float:
@@ -454,7 +461,7 @@ func full_reset() -> void:
 
 func start_run() -> void:
 	run_index += 1
-	lane = 1; lane_f = 1.0; mode = 1; sprint = false
+	lane = 1; lane_f = 1.0; mode = 1; sprint = false; char_anim_t = 0.0
 	dist = 0.0; elapsed = 0.0
 	warning = false; warn_t = 0.0; finished = false; failed = false; fail_reason = ""
 	run_target_m = 1000.0
@@ -570,6 +577,7 @@ func simulate(delta: float) -> void:
 		sp *= 0.5
 	sp = block_speed(sp)
 	var idx := 2 if (sprint and stamina > 0.0) else mode
+	char_anim_t += delta * CHAR_FPS[idx]
 	var rate: float = STAM[idx]
 	if object_left > 0.0 or bike_on:
 		rate = 0.0
@@ -1189,11 +1197,25 @@ func _on_fx_draw() -> void:
 	var c := track_pos(S0 + dist, lane_off(lane_f))
 	if stinky:
 		ci.draw_circle(c, 20.0, Color(0.5, 0.8, 0.3, 0.25))
-	ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3) if not bike_on else Color(0.4, 0.7, 1.0))
-	ci.draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
+	if bike_on:
+		ci.draw_circle(c, 12.0, Color(0.4, 0.7, 1.0))
+		ci.draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
+	elif char_tex:
+		# 方向槽位：左右/背面图到位前一律用正面图占位
+		var sheet: Texture2D = char_sheets.get(player_dir(), char_sheets["front"])
+		var fr := int(char_anim_t) % 4
+		ci.draw_texture_rect_region(sheet, Rect2(c.x - 22.5, c.y - 52.0, 45.0, 64.0), Rect2(fr * 45, 0, 45, 64))
+	else:
+		ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3))
 	if object_left > 0.0:
 		ci.draw_circle(c + Vector2(18, 0), 10.0, Color(1.0, 0.6, 0.8))
 # ---------- 事件层 ----------
+func player_dir() -> String:
+	var a := track_pos(S0 + dist + 2.0, lane_off(lane_f)) - track_pos(S0 + dist - 2.0, lane_off(lane_f))
+	if absf(a.x) > absf(a.y):
+		return "right" if a.x > 0 else "left"
+	return "down" if a.y > 0 else "up"
+
 func player_s() -> float:
 	return fposmod(dist, LAP_M)
 
