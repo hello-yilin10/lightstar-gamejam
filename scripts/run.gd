@@ -68,6 +68,7 @@ var lane := 1
 var lane_f := 1.0
 var mode := 1
 var char_tex: Texture2D
+var cyc_tex: Texture2D
 var char_sheets := {}
 var char_anim_t := 0.0
 var sprint := false
@@ -155,6 +156,7 @@ var page_first := true
 func _ready() -> void:
 	bank = load_bank()
 	char_tex = load("res://assets/art/char/runner_front.png")
+	cyc_tex = load("res://assets/art/char/cyclist_side.png")
 	char_sheets["front"] = char_tex   # 左/右/背面精灵图到位后往 char_sheets 里加
 	for i in 3:
 		var idx := i
@@ -1200,7 +1202,23 @@ func _on_fx_draw() -> void:
 		match n.type:
 			"walker": ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
 			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
-			"cyclist": ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
+			"cyclist":
+				if cyc_tex:
+					var off_c: float = lane_offs[int(n.lane)]
+					var tang := track_pos(S0 + float(n.s) + 2.0, off_c) - track_pos(S0 + float(n.s) - 2.0, off_c)
+					var flip := 1.0
+					if absf(tang.x) >= absf(tang.y) and tang.x < 0.0:
+						flip = -1.0
+					var fw: float = cyc_tex.get_width() / 6.0
+					var fh: float = cyc_tex.get_height()
+					var dh := 60.0
+					var dw: float = fw / fh * dh
+					var fr := int(float(n.get("anim", 0.0))) % 6
+					ci.draw_set_transform(nc, 0.0, Vector2(flip, 1.0))
+					ci.draw_texture_rect_region(cyc_tex, Rect2(-dw / 2.0, -dh * 0.75, dw, dh), Rect2(fr * fw, 0, fw, fh))
+					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				else:
+					ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
 			"couple":
 				ci.draw_circle(nc + Vector2(-6, 0), 8.0, Color(1.0, 0.5, 0.7))
 				ci.draw_circle(nc + Vector2(6, 0), 8.0, Color(0.9, 0.4, 0.6))
@@ -1303,6 +1321,8 @@ func update_npcs(delta: float) -> void:
 			event_cyclist = {}
 	for n in npcs:
 		n.s = fposmod(float(n.s) + float(n.speed) * delta, LAP_M)
+		if n.type == "cyclist":
+			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
 		if n.has("hit_cd") and float(n.hit_cd) > 0.0:
 			n.hit_cd = float(n.hit_cd) - delta
 		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
