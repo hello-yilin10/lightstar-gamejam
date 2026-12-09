@@ -5,6 +5,7 @@ var front: Node2D
 var front_base := Vector2.ZERO
 var enter_t := 99.0
 var front_h := 0.0
+var front_top := 0.0
 var pix: FontFile
 
 func _ready() -> void:
@@ -22,9 +23,11 @@ func _ready() -> void:
 		var o: Vector2 = l.global_position + Vector2(r.position * 16)
 		mn = mn.min(o)
 		mx = mx.max(o + Vector2(r.size * 16))
-	front_base = Vector2(get_viewport_rect().size.x / 2 - (mn.x + mx.x) / 2, 8 - mn.y)
-	front.position = front_base
 	front_h = mx.y - mn.y
+	var vp0 := get_viewport_rect().size
+	front_top = (vp0.y - (front_h + 50)) / 2
+	front_base = Vector2(vp0.x / 2 - (mn.x + mx.x) / 2, front_top - mn.y)
+	front.position = front_base
 	pix = load("res://assets/art/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")
 	pix.hinting = TextServer.HINTING_NONE
 	pix.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
@@ -64,6 +67,6 @@ func _draw() -> void:
 		var name := "你想串出怎样的校园跑"
 		var fs := 36
 		var nw := pix.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var np := Vector2((vp.x - nw) / 2, 8 + front_h + 44 - (1.0 - ease) * 70)
+		var np := Vector2((vp.x - nw) / 2, front_top + front_h + 44 - (1.0 - ease) * 70)
 		draw_string_outline(pix, np, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.13, 0.14, 0.20))
 		draw_string(pix, np, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
