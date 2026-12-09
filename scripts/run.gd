@@ -140,6 +140,13 @@ var hud_semester: Label
 var pages := {}
 var ui := {}
 var ui_theme: Theme
+const INK_C := Color(0.13, 0.14, 0.20)
+const GOLD_C := Color(1.0, 0.82, 0.29)
+var pix_cache: FontFile
+var fade_layer: CanvasLayer
+var fade_rect: ColorRect
+var fade_tween: Tween
+var page_first := true
 
 func _ready() -> void:
 	bank = load_bank()
@@ -148,6 +155,15 @@ func _ready() -> void:
 		q_opts[i].pressed.connect(func(): answer(["A", "B", "C"][idx]))
 	q_continue.pressed.connect(continue_quiz)
 	build_ui()
+	fade_layer = CanvasLayer.new()
+	fade_layer.layer = 90
+	add_child(fade_layer)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color.BLACK
+	fade_rect.modulate.a = 0.0
+	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(fade_rect)
 	setup_bg()
 	show_page("title")
 
@@ -158,17 +174,45 @@ func build_ui() -> void:
 	ui_theme = Theme.new()
 	var sf := SystemFont.new()
 	sf.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
-	ui_theme.default_font = sf
+	ui_theme.default_font = pixel_font()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.11, 0.12, 0.15, 1.0)
 	ui_theme.set_stylebox("panel", "Panel", sb)
-	# 标题页
+	# 标题页：像素拼搭背景 + 三段艺术字（title_bg 绘制）
 	var tp := mk_page("title")
-	mk_label(tp, "校园跑「串」", Rect2(0.05, 0.06, 0.60, 0.14), 40)
-	ui.title_card = mk_label(tp, "【开场卡占位】本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Rect2(0.05, 0.18, 0.95, 0.32), 26)
-	mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.05, 0.38, 0.95, 0.46), 18)
-	mk_button(tp, "开始跑", Rect2(0.05, 0.50, 0.25, 0.58), start_run)
-	mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.05, 0.90, 0.95, 0.97), 14)
+	var tbg := Node2D.new()
+	tbg.set_script(load("res://scripts/title_bg.gd"))
+	pages["title"].add_child(tbg)
+	pages["title"].move_child(tbg, 0)
+	ui.title_bg = tbg
+	tp.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	ui.title_card = mk_label(tp, "本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Rect2(0.10, 0.27, 0.90, 0.33), 24)
+	ui.title_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.start_btn = mk_button(tp, "开始跑", Rect2(0.42, 0.86, 0.58, 0.94), start_run)
+	ui.start_btn.add_theme_font_size_override("font_size", 24)
+	var sbn := StyleBoxFlat.new()
+	sbn.bg_color = INK_C
+	sbn.border_color = Color.WHITE
+	sbn.set_border_width_all(4)
+	sbn.set_corner_radius_all(0)
+	sbn.content_margin_left = 8; sbn.content_margin_right = 8
+	sbn.content_margin_top = 4; sbn.content_margin_bottom = 4
+	ui.start_btn.add_theme_stylebox_override("normal", sbn)
+	var sbh := sbn.duplicate()
+	sbh.bg_color = Color(0.24, 0.26, 0.34)
+	ui.start_btn.add_theme_stylebox_override("hover", sbh)
+	var sbp := sbn.duplicate()
+	sbp.bg_color = Color(0.07, 0.08, 0.11)
+	ui.start_btn.add_theme_stylebox_override("pressed", sbp)
+	ui.start_btn.add_theme_color_override("font_color", Color.WHITE)
+	ui.start_btn.add_theme_color_override("font_hover_color", GOLD_C)
+	var hint := mk_label(tp, "←→变道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.94, 0.98, 0.97), 12)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	var cred := mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.02, 0.97, 0.98, 1.0), 12)
+	cred.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cred.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	apply_pixel(tp)
 	# 单局结算页
 	var sp := mk_page("settle")
 	ui.settle_head = mk_label(sp, "", Rect2(0.05, 0.08, 0.95, 0.16), 28)
@@ -255,6 +299,18 @@ func mk_button(parent: Node, text: String, fr: Rect2, cb: Callable) -> Button:
 	parent.add_child(b)
 	return b
 func show_page(n: String) -> void:
+	if page_first:
+		page_first = false
+		_apply_page(n)
+		return
+	if fade_tween:
+		fade_tween.kill()
+	fade_tween = create_tween()
+	fade_tween.tween_property(fade_rect, "modulate:a", 1.0, 0.18)
+	fade_tween.tween_callback(func(): _apply_page(n))
+	fade_tween.tween_property(fade_rect, "modulate:a", 0.0, 0.22)
+
+func _apply_page(n: String) -> void:
 	page = n
 	for k in pages:
 		pages[k].visible = (k == n)
@@ -264,7 +320,29 @@ func show_page(n: String) -> void:
 		refresh_recovery()
 	if n == "esc":
 		refresh_esc()
+	if n == "title":
+		ui.title_bg.enter_t = 0.0
+		ui.start_btn.pivot_offset = ui.start_btn.size / 2.0
+		ui.start_btn.scale = Vector2(0.6, 0.6)
+		var tw := create_tween()
+		tw.tween_property(ui.start_btn, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	AudioMan.set_bgm_for(n)
+
+func apply_pixel(n: Node) -> void:
+	if n is Label or n is Button:
+		n.remove_theme_font_override("font")
+		n.add_theme_font_override("font", pixel_font())
+	for ch in n.get_children():
+		apply_pixel(ch)
+
+func pixel_font() -> FontFile:
+	if pix_cache == null:
+		pix_cache = load("res://assets/art/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")
+		pix_cache.hinting = TextServer.HINTING_NONE
+		pix_cache.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		pix_cache.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		pix_cache.allow_system_fallback = false
+	return pix_cache
 
 
 func setup_bg() -> void:
