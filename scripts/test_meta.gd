@@ -40,8 +40,15 @@ func _initialize() -> void:
 	s.gold = 300
 	s.buy("drink")
 	check(s.inventory.drink == 1 and s.gold == 270, "小卖部买饮料扣币入背包")
+	var sem_before_skip: float = s.semester_elapsed
 	s.recovery_action("shower_skip")
 	check(s.stinky_next, "不洗澡预备下局臭臭")
+	s.leave_recovery()
+	check(s.semester_elapsed == sem_before_skip, "选不洗澡则免扣洗澡时间")
+	s.open_recovery()
+	var sem_before_shower: float = s.semester_elapsed
+	s.leave_recovery()
+	check(s.semester_elapsed == sem_before_shower + 120.0, "默认洗澡扣现实120秒")
 	s.leave_recovery()
 	check(s.page == "run" and s.stinky, "进新局臭臭状态生效")
 	s.inventory.soap = 1

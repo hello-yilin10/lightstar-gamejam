@@ -42,6 +42,7 @@ const ITEM_DESC := {
 }
 # TUNING 恢复动作：真实秒成本 / 精力回复
 const RECOVERY := {"eat": [15.0, 40.0], "sleep": [40.0, 80.0], "cat": [10.0, 60.0], "shower_skip": [0.0, 0.0]}
+const SHOWER_S := 120.0   # 默认洗澡：游戏10分钟=现实120秒，从学期大表扣
 
 var page := "title"
 var esc_open := false
@@ -256,7 +257,7 @@ func build_ui() -> void:
 	# 恢复页
 	var rp := mk_page("recovery")
 	ui.rec_clock = mk_label(rp, "", Rect2(0.05, 0.04, 0.95, 0.10), 22)
-	ui.rec_head = mk_label(rp, "局间恢复：每件事限一次；大表照流", Rect2(0.05, 0.11, 0.95, 0.17), 20)
+	ui.rec_head = mk_label(rp, "局间恢复：每件事限一次；大表照流；默认洗澡扣游戏10分钟，选不洗澡免扣但下局臭", Rect2(0.05, 0.11, 0.95, 0.17), 20)
 	ui.rec_btns = {}
 	var acts := [["eat", "吃饭 +40精力 / 15s"], ["sleep", "睡觉 +80精力 / 40s"], ["shower_skip", "今天不洗澡（下局臭）/ 0s"], ["cat", "撸猫 +60精力 / 10s"]]
 	for i in acts.size():
@@ -841,6 +842,9 @@ func buy(it: String) -> void:
 	refresh_recovery()
 
 func leave_recovery() -> void:
+	if not recovery_used.has("shower_skip"):
+		semester_elapsed += SHOWER_S
+		say("默认洗澡：游戏10分钟（现实2分钟）已从大表扣掉。")
 	start_run()
 
 func open_semester(reason: String) -> void:
