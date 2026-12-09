@@ -1211,11 +1211,11 @@ func _on_fx_draw() -> void:
 						flip = -1.0
 					var fw: float = cyc_tex.get_width() / 6.0
 					var fh: float = cyc_tex.get_height()
-					var dh := 60.0
+					var dh := 64.0 / 0.8609  # 骑手净高=主角64px（实测人占帧高86.09%，不含自行车）
 					var dw: float = fw / fh * dh
 					var fr := int(float(n.get("anim", 0.0))) % 6
 					ci.draw_set_transform(nc, 0.0, Vector2(flip, 1.0))
-					ci.draw_texture_rect_region(cyc_tex, Rect2(-dw / 2.0, -dh * 0.75, dw, dh), Rect2(fr * fw, 0, fw, fh))
+					ci.draw_texture_rect_region(cyc_tex, Rect2(-dw / 2.0, 12.0 - dh, dw, dh), Rect2(fr * fw, 0, fw, fh))
 					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				else:
 					ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
