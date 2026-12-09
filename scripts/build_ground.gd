@@ -23,15 +23,9 @@ func _initialize() -> void:
 	var row1 := [2, 6, 10, 14, 18, 22, 26, 30, 34, 38]
 	for i in row1.size():
 		layer.set_cell(Vector2i(row1[i], 1), 1, Vector2i(1, 6) if i % 2 == 0 else Vector2i(1, 5))
-	var row2 := [4, 9, 13, 20, 25, 33]
-	for i in row2.size():
-		layer.set_cell(Vector2i(row2[i], 2), 1, Vector2i(1, 5) if i % 2 == 0 else Vector2i(1, 6))
 	var row6 := [24, 28, 32, 36]
 	for i in row6.size():
 		layer.set_cell(Vector2i(row6[i], 6), 1, Vector2i(1, 6) if i % 2 == 0 else Vector2i(1, 5))
-	var row7 := [26, 30, 34]
-	for i in row7.size():
-		layer.set_cell(Vector2i(row7[i], 7), 1, Vector2i(1, 5))
 	var ps := PackedScene.new()
 	ps.pack(layer)
 	ResourceSaver.save(ps, "res://assets/art/bg/title_ground.tscn")
