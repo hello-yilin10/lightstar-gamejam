@@ -12,7 +12,7 @@ var t := 0.0
 var enter_t := 99.0               # 入场计时
 var clouds := []
 var grass_col := Color(0.475, 0.749, 0.337)
-var tufts := []
+var ground: TileMapLayer
 
 func _ready() -> void:
 	world_tex = load("res://assets/art/bg/brackeys_platformer_assets/sprites/world_tileset.png")
@@ -24,10 +24,9 @@ func _ready() -> void:
 	pix.allow_system_fallback = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	grass_col = grass_tex.get_image().get_pixel(6 * 16 + 8, 2 * 16 + 8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261209
-	for i in 14:
-		tufts.append(Vector2(rng.randf(), rng.randf()))
+	ground = load("res://assets/art/bg/title_ground.tscn").instantiate()
+	ground.visible = false
+	add_child(ground)
 	clouds = [
 		{"x": 120.0, "y": 70.0, "s": 1.0, "v": 9.0},
 		{"x": 520.0, "y": 40.0, "s": 0.8, "v": 6.0},
@@ -74,26 +73,16 @@ func _draw() -> void:
 		draw_rect(Rect2(cx + q, cy, cw - q * 3, q), Color.WHITE)
 		draw_rect(Rect2(cx + q * 2, cy - q, q * 3, q), Color.WHITE)
 		draw_rect(Rect2(cx, cy + q * 2, cw, q), Color(0.82, 0.91, 0.98))
-	# 草地：地平线草边砖 + 纯色铺底 + 稀疏草丛砖
+	# 草地：纯色铺底；草边/草丛/点缀全部读可编辑的 title_ground.tscn（Godot 编辑器里画）
 	var gy := horizon
 	draw_rect(Rect2(0, gy, W, T * S), sky[sky.size() - 1])
-	var x := 0.0
-	while x < W:
-		tile(grass_tex, 6, 0, x, gy)
-		x += T * S
 	draw_rect(Rect2(0, gy + T * S, W, H - gy - T * S), grass_col)
-	var tt0 := roundf(H * 0.65)
-	for tf in tufts:
-		var ty0: float = tf.y
-		var band_top := gy + T * S
-		var band_bot := tt0 - T * S
-		var yy := band_top + ty0 * (band_bot - band_top)
-		if tf.x > 0.5:
-			yy = tt0 + T * S * 3 + 8 + ty0 * (H - tt0 - T * S * 3 - 100)
-		if int(tf.x * 14) % 2 == 0:
-			tile(world_tex, 1, 6, tf.x * (W - 48), yy)
-		else:
-			tile(world_tex, 1, 5, tf.x * (W - 48), yy)
+	if ground:
+		for cell in ground.get_used_cells():
+			var sid := ground.get_cell_source_id(cell)
+			var src: TileSetAtlasSource = ground.tile_set.get_source(sid)
+			var ac := ground.get_cell_atlas_coords(cell)
+			draw_texture_rect_region(src.texture, Rect2(cell.x * T * S, gy + cell.y * T * S, T * S, T * S), Rect2(ac.x * T, ac.y * T, T, T))
 	# 跑道：粉面三画道 + 白漆分道线
 	var tt := roundf(H * 0.65)
 	var lane := T * S
