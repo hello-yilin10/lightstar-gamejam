@@ -24,7 +24,7 @@ func _ready() -> void:
 		mx = mx.max(o + Vector2(r.size * 16))
 	front_h = mx.y - mn.y
 	var vp0 := get_viewport_rect().size
-	front_top = (vp0.y - front_h) / 2
+	front_top = (vp0.y - front_h) / 2 - 48
 	front_base = Vector2(vp0.x / 2 - (mn.x + mx.x) / 2, front_top - mn.y)
 	front.position = front_base
 
