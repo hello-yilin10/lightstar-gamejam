@@ -208,7 +208,7 @@ func build_ui() -> void:
 	pages["title"].move_child(tbg, 0)
 	ui.title_bg = tbg
 	tp.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	ui.title_card = mk_label(tp, "本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Rect2(0.10, 0.5556, 0.90, 0.589), 24)
+	ui.title_card = mk_label(tp, "本学期校园跑 KPI：27 次。90 分钟内补完，否则体育重修。", Rect2(0.10, 0.565, 0.90, 0.598), 24)
 	ui.title_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.start_btn = mk_button(tp, "开始跑", Rect2(0.42, 0.90, 0.58, 0.9667), start_run)
 	ui.start_btn.add_theme_font_size_override("font_size", 24)
