@@ -6,7 +6,6 @@ var front_base := Vector2.ZERO
 var enter_t := 99.0
 var front_h := 0.0
 var front_top := 0.0
-var pix: FontFile
 
 func _ready() -> void:
 	cover_tex = load("res://assets/art/bg/title_cover.png")
@@ -25,14 +24,9 @@ func _ready() -> void:
 		mx = mx.max(o + Vector2(r.size * 16))
 	front_h = mx.y - mn.y
 	var vp0 := get_viewport_rect().size
-	front_top = (vp0.y - (front_h + 50)) / 2
+	front_top = (vp0.y - front_h) / 2
 	front_base = Vector2(vp0.x / 2 - (mn.x + mx.x) / 2, front_top - mn.y)
 	front.position = front_base
-	pix = load("res://assets/art/fonts/fusion-pixel-12px-proportional-zh_hans.ttf")
-	pix.hinting = TextServer.HINTING_NONE
-	pix.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	pix.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-	pix.allow_system_fallback = false
 
 func shown(l: Node) -> bool:
 	var n: Node = l
@@ -60,13 +54,3 @@ func _draw() -> void:
 		var dw := cover_tex.get_width() * s
 		var dh := cover_tex.get_height() * s
 		draw_texture_rect(cover_tex, Rect2((vp.x - dw) / 2, (vp.y - dh) / 2, dw, dh), false)
-	# 徽标下方补全游戏名（像素字）
-	if pix:
-		var e := clampf(enter_t / 0.4, 0.0, 1.0)
-		var ease := 1.0 - pow(1.0 - e, 3.0)
-		var name := "你想串出怎样的校园跑"
-		var fs := 36
-		var nw := pix.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var np := Vector2((vp.x - nw) / 2, front_top + front_h + 44 - (1.0 - ease) * 70)
-		draw_string_outline(pix, np, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.13, 0.14, 0.20))
-		draw_string(pix, np, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
