@@ -172,6 +172,22 @@ func _ready() -> void:
 	fade_layer.add_child(fade_rect)
 	setup_bg()
 	show_page("title")
+	var ua := OS.get_cmdline_user_args()
+	if ua.has("autostart"):
+		start_run()
+	if ua.has("autofinish"):
+		var twf := create_tween()
+		twf.tween_interval(2.0)
+		twf.tween_callback(func():
+			dango = 3
+			point_done = [true, true, true]
+			stamina = maxf(stamina, 30.0)
+			dist = run_target_m - 0.5)
+	if ua.has("autoshot"):
+		var tws := create_tween()
+		tws.tween_interval(6.0)
+		tws.tween_callback(func():
+			get_viewport().get_texture().get_image().save_png("D:/Codex/项目/光star/自动截图.png"))
 
 func build_ui() -> void:
 	hud_semester = $HUD/Semester
@@ -212,7 +228,7 @@ func build_ui() -> void:
 	ui.start_btn.add_theme_stylebox_override("pressed", sbp)
 	ui.start_btn.add_theme_color_override("font_color", Color.WHITE)
 	ui.start_btn.add_theme_color_override("font_hover_color", GOLD_C)
-	var hint := mk_label(tp, "←→变道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.9667, 0.98, 0.9833), 12)
+	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.9667, 0.98, 0.9833), 12)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	var cred := mk_label(tp, "字体：缝合像素字体 OFL-1.1 · 标题BGM《主界面》 · 音乐音效免费库 · 主角场景 B/C 原创", Rect2(0.02, 0.9833, 0.98, 1.0), 12)
@@ -305,6 +321,7 @@ func mk_button(parent: Node, text: String, fr: Rect2, cb: Callable) -> Button:
 	parent.add_child(b)
 	return b
 func show_page(n: String) -> void:
+	page = n
 	if page_first:
 		page_first = false
 		_apply_page(n)
@@ -665,6 +682,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_F11:
 			var wm := DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if wm == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			return
+		if event.keycode == KEY_F8 and page == "run":
+			# 调试键：直接跳到完赛，免跑整局（测试用）
+			dango = 3
+			point_done = [true, true, true]
+			stamina = maxf(stamina, 30.0)
+			dist = run_target_m - 0.5
 			return
 		if event.keycode == KEY_F9:
 			get_viewport().get_texture().get_image().save_png("D:/Codex/项目/光star/全屏验证.png")
