@@ -49,6 +49,8 @@ func _initialize() -> void:
 	var sem_before_shower: float = s.semester_elapsed
 	s.leave_recovery()
 	check(s.semester_elapsed == sem_before_shower + 120.0, "默认洗澡扣现实120秒")
+	s.open_recovery()
+	s.recovery_action("shower_skip")
 	s.leave_recovery()
 	check(s.page == "run" and s.stinky, "进新局臭臭状态生效")
 	s.inventory.soap = 1
