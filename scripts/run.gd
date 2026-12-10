@@ -77,6 +77,8 @@ var mode := 1
 var char_tex: Texture2D
 var cyc_tex: Texture2D
 var walker_tex: Texture2D
+var walker_sheets := {}
+var walker_meta := {}
 var char_sheets := {}
 var char_anim_t := 0.0
 var sprint := false
@@ -166,7 +168,16 @@ func _ready() -> void:
 	char_tex = load("res://assets/art/char/runner_front.png")
 	cyc_tex = load("res://assets/art/char/cyclist_side.png")
 	walker_tex = load("res://assets/art/char/walker_front.png")
-	char_sheets["front"] = char_tex   # 左/右/背面精灵图到位后往 char_sheets 里加
+	walker_sheets["down"] = walker_tex
+	walker_sheets["up"] = load("res://assets/art/char/walker_back.png")
+	walker_sheets["left"] = load("res://assets/art/char/walker_left.png")
+	walker_sheets["right"] = load("res://assets/art/char/walker_right.png")
+	# 各方向帧内人物水平中心（脚底统一在 y=31）
+	walker_meta = {"down": 17.0, "up": 15.0, "left": 15.5, "right": 17.0}
+	char_sheets["down"] = char_tex
+	char_sheets["up"] = load("res://assets/art/char/runner_back.png")
+	char_sheets["left"] = load("res://assets/art/char/runner_left.png")
+	char_sheets["right"] = load("res://assets/art/char/runner_right.png")
 	for i in 3:
 		var idx := i
 		q_opts[i].pressed.connect(func(): answer(["A", "B", "C"][idx]))
@@ -1439,11 +1450,20 @@ func _on_fx_draw() -> void:
 		match n.type:
 			"walker":
 				if walker_tex:
-					# 2x2 共4帧正面走路图；人物净高30px，缩放到与主角一致的64px
+					# 2x2 共4帧走路图，按移动方向切换四方向；净高与主角统一64px
+					var off_w: float = lane_offs[int(n.lane)]
+					var tw := track_pos(S0 + float(n.s) + 2.0, off_w) - track_pos(S0 + float(n.s) - 2.0, off_w)
+					var wdir := "down"
+					if absf(tw.x) >= absf(tw.y):
+						wdir = "right" if tw.x > 0 else "left"
+					else:
+						wdir = "down" if tw.y > 0 else "up"
+					var ws: Texture2D = walker_sheets.get(wdir, walker_tex)
+					var cxw: float = walker_meta.get(wdir, 17.0)
 					var k := 64.0 / 30.0
 					var fr := int(float(n.get("anim", 0.0))) % 4
 					var dw := 32.0 * k
-					ci.draw_texture_rect_region(walker_tex, Rect2(nc.x - 17.0 * k, nc.y + 12.0 - 31.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
+					ci.draw_texture_rect_region(ws, Rect2(nc.x - cxw * k, nc.y + 12.0 - 31.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
 				else:
 					ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
 			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
@@ -1497,10 +1517,14 @@ func _on_fx_draw() -> void:
 		ci.draw_circle(c, 12.0, Color(0.4, 0.7, 1.0))
 		ci.draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
 	elif char_tex:
-		# 方向槽位：左右/背面图到位前一律用正面图占位
-		var sheet: Texture2D = char_sheets.get(player_dir(), char_sheets["front"])
+		# 四方向精灵图：down正面 / up背面 / left左侧 / right右侧，按移动方向切换
+		var sheet: Texture2D = char_sheets.get(player_dir(), char_sheets["down"])
 		var fr := int(char_anim_t) % 4
-		ci.draw_texture_rect_region(sheet, Rect2(c.x - 22.5, c.y - 52.0, 45.0, 64.0), Rect2(fr * 45, 0, 45, 64))
+		var fw := sheet.get_width() / 4.0
+		var fh := sheet.get_height()
+		var k := 64.0 / fh   # 人物净高统一64px，脚底对齐跑道
+		var dw := fw * k
+		ci.draw_texture_rect_region(sheet, Rect2(c.x - dw / 2.0, c.y + 12.0 - 64.0, dw, 64.0), Rect2(fr * fw, 0, fw, fh))
 	else:
 		ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3))
 	if object_left > 0.0:
