@@ -76,6 +76,7 @@ var lane_f := 1.0
 var mode := 1
 var char_tex: Texture2D
 var cyc_tex: Texture2D
+var walker_tex: Texture2D
 var char_sheets := {}
 var char_anim_t := 0.0
 var sprint := false
@@ -164,6 +165,7 @@ func _ready() -> void:
 	bank = load_bank()
 	char_tex = load("res://assets/art/char/runner_front.png")
 	cyc_tex = load("res://assets/art/char/cyclist_side.png")
+	walker_tex = load("res://assets/art/char/walker_front.png")
 	char_sheets["front"] = char_tex   # 左/右/背面精灵图到位后往 char_sheets 里加
 	for i in 3:
 		var idx := i
@@ -878,6 +880,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			var wm := DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if wm == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			return
+		if event.keycode == KEY_F7 and page == "run":
+			# 调试键：循环跳事件层 1→10→19，免跑十几局测情侣/体育生
+			var tiers := [1, 10, 19]
+			var cur := 0
+			if run_index >= 19:
+				cur = 2
+			elif run_index >= 10:
+				cur = 1
+			var nxt: int = tiers[(cur + 1) % 3]
+			run_index = nxt - 1
+			start_run()
+			say("调试跳层：第 %d 关事件层。" % nxt)
+			return
 		if event.keycode == KEY_F8 and page == "run":
 			# 调试键：直接跳到完赛，免跑整局（测试用）
 			dango = 3
@@ -1422,7 +1437,15 @@ func _on_fx_draw() -> void:
 	for n in npcs:
 		var nc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 		match n.type:
-			"walker": ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
+			"walker":
+				if walker_tex:
+					# 2x2 共4帧正面走路图；人物净高30px，缩放到与主角一致的64px
+					var k := 64.0 / 30.0
+					var fr := int(float(n.get("anim", 0.0))) % 4
+					var dw := 32.0 * k
+					ci.draw_texture_rect_region(walker_tex, Rect2(nc.x - 17.0 * k, nc.y + 12.0 - 31.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
+				else:
+					ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
 			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
 			"cyclist":
 				if cyc_tex:
@@ -1498,8 +1521,8 @@ func spawn_npcs() -> void:
 		tier = 3
 	elif run_index >= 10:
 		tier = 2
-	for i in 2:
-		npcs.append({"type": "walker", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false, "hit_cd": 0.0})
+	# 走路NPC全图只允许一个
+	npcs.append({"type": "walker", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false, "hit_cd": 0.0, "anim": 0.0})
 	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0})
 	npcs.append({"type": "cyclist", "s": fposmod(player_s() - 60.0, LAP_M), "lane": randi() % 3, "speed": 22.0, "passed": false})
 	if tier >= 2:
@@ -1545,6 +1568,8 @@ func update_npcs(delta: float) -> void:
 		n.s = fposmod(float(n.s) + float(n.speed) * delta, LAP_M)
 		if n.type == "cyclist":
 			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
+		if n.type == "walker":
+			n.anim = float(n.get("anim", 0.0)) + delta * 6.0
 		if n.has("hit_cd") and float(n.hit_cd) > 0.0:
 			n.hit_cd = float(n.hit_cd) - delta
 		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
@@ -1618,6 +1643,12 @@ func do_e() -> void:
 	say("E 了个寂寞：附近没有可交互对象。")
 
 func debug_spawn(type: String, s: float, lane_i: int) -> Dictionary:
+	if type == "walker":
+		for e in npcs:
+			if e.type == "walker":
+				e.s = s
+				e.lane = lane_i
+				return e
 	var n := {"type": type, "s": s, "lane": lane_i, "speed": 1.5, "dodged": false, "hit_cd": 0.0, "passed": false, "kiss": false, "intervened": false}
 	npcs.append(n)
 	return n
