@@ -65,6 +65,9 @@ func _initialize() -> void:
 	s.simulate(1.0)
 	var drop_e: float = st_e - s.stamina
 	check(drop_h > drop_e * 1.4, "饿局掉耐力明显快于吃饱局")
+	s.open_recovery()
+	s.recovery_action("shower_skip")
+	s.leave_recovery()
 	s.inventory.soap = 1
 	s.use_soap()
 	check(not s.stinky and s.inventory.soap == 0, "肥皂清除臭臭")
