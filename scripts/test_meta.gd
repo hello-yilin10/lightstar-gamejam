@@ -112,6 +112,28 @@ func _initialize() -> void:
 	check(s.ui.sem_head.text.contains("毕业快乐"), "毕业变体头文案")
 	s.full_reset()
 	check(s.page == "run" and s.valid_count == 0 and s.gold == 0, "再来一学期全重置")
+	# 新成就五连
+	s.open_recovery()
+	for i in 5:
+		s.leave_recovery()
+		s.open_recovery()
+	check(s.achievements.has("洗澡强迫症"), "连续5局默认洗澡得洗澡强迫症")
+	s.gold = 200
+	for i in 3:
+		s.buy("can")
+	check(s.achievements.has("猫罐头股东"), "买罐头3次得猫罐头股东")
+	for i in 10:
+		s.event_window = 3.0
+		s.event_cyclist = {"type": "cyclist"}
+		s.do_e()
+	check(s.achievements.has("保安老熟人"), "累计拦车10次得保安老熟人")
+	s.stinky = true
+	s.hungry = true
+	s.finished = true
+	s.dango = 3
+	s.open_settle()
+	check(s.achievements.has("生化武器"), "臭臭跑完得生化武器")
+	check(s.achievements.has("饿狼传说"), "饿着整串得饿狼传说")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)

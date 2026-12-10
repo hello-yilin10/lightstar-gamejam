@@ -66,6 +66,9 @@ var hungry_next := false
 var hungry := false
 var whole_count := 0
 var cat_count := 0
+var shower_streak := 0
+var can_bought := 0
+var security_total := 0
 var achievements := []
 # 单局
 var lane := 1
@@ -658,6 +661,7 @@ func full_reset() -> void:
 	speed_stacks = 0; cap_stacks = 0; stinky_reduce_stacks = 0
 	neg_limp = false; neg_doubt = false; stinky_next = false
 	whole_count = 0; cat_count = 0; achievements = []
+	shower_streak = 0; can_bought = 0; security_total = 0
 	start_run()
 
 func start_run() -> void:
@@ -932,6 +936,10 @@ func open_settle() -> void:
 	if valid:
 		valid_count += 1
 	var whole := dango == 3
+	if finished and stinky and not achievements.has("生化武器"):
+		achievements.append("生化武器")
+	if finished and whole and hungry and not achievements.has("饿狼传说"):
+		achievements.append("饿狼传说")
 	if whole:
 		whole_count += 1
 		if whole_count >= 5 and not achievements.has("整串大师"):
@@ -1029,13 +1037,22 @@ func buy(it: String) -> void:
 	gold -= PRICES[it]
 	inventory[it] += 1
 	AudioMan.play("coin")
+	if it == "can":
+		can_bought += 1
+		if can_bought >= 3 and not achievements.has("猫罐头股东"):
+			achievements.append("猫罐头股东")
 	say("买到%s，背包+1。" % ITEM_NAMES[it])
 	refresh_recovery()
 
 func leave_recovery() -> void:
 	if not recovery_used.has("shower_skip"):
 		semester_elapsed += SHOWER_S
+		shower_streak += 1
+		if shower_streak >= 5 and not achievements.has("洗澡强迫症"):
+			achievements.append("洗澡强迫症")
 		say("默认洗澡：游戏10分钟（现实2分钟）已从大表扣掉。")
+	else:
+		shower_streak = 0
 	hungry_next = not recovery_used.has("eat")
 	if hungry_next:
 		say("没吃饭：下局掉耐力×1.5，饿着跑吧。")
@@ -1574,6 +1591,9 @@ func do_e() -> void:
 		event_cyclist = {}
 		event_window = 0.0
 		security_summons += 1
+		security_total += 1
+		if security_total >= 10 and not achievements.has("保安老熟人"):
+			achievements.append("保安老熟人")
 		stamina = clampf(stamina + 15.0, 0.0, stamina_cap)
 		AudioMan.play("whistle")
 		say("保安拦车成功，得瑟回精力+15。")
