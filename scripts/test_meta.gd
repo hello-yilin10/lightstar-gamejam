@@ -53,6 +53,18 @@ func _initialize() -> void:
 	s.recovery_action("shower_skip")
 	s.leave_recovery()
 	check(s.page == "run" and s.stinky, "进新局臭臭状态生效")
+	check(s.hungry, "没吃饭进新局带饿")
+	var st_h: float = s.stamina
+	s.simulate(1.0)
+	var drop_h: float = st_h - s.stamina
+	s.open_recovery()
+	s.recovery_action("eat")
+	s.leave_recovery()
+	check(not s.hungry, "吃过饭新局不饿")
+	var st_e: float = s.stamina
+	s.simulate(1.0)
+	var drop_e: float = st_e - s.stamina
+	check(drop_h > drop_e * 1.4, "饿局掉耐力明显快于吃饱局")
 	s.inventory.soap = 1
 	s.use_soap()
 	check(not s.stinky and s.inventory.soap == 0, "肥皂清除臭臭")

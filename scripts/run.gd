@@ -43,6 +43,7 @@ const ITEM_DESC := {
 # TUNING 恢复动作：真实秒成本 / 精力回复
 const RECOVERY := {"eat": [15.0, 40.0], "sleep": [40.0, 80.0], "cat": [10.0, 60.0], "shower_skip": [0.0, 0.0]}
 const SHOWER_S := 120.0   # 默认洗澡：游戏10分钟=现实120秒，从学期大表扣
+const HUNGER_MULT := 1.5  # TUNING 没吃饭：下局掉耐力×1.5
 
 var page := "title"
 var esc_open := false
@@ -61,6 +62,8 @@ var stinky_reduce_stacks := 0
 var neg_limp := false
 var neg_doubt := false
 var stinky_next := false
+var hungry_next := false
+var hungry := false
 var whole_count := 0
 var cat_count := 0
 var achievements := []
@@ -163,6 +166,7 @@ func _ready() -> void:
 		var idx := i
 		q_opts[i].pressed.connect(func(): answer(["A", "B", "C"][idx]))
 	q_continue.pressed.connect(continue_quiz)
+	style_quiz()
 	build_ui()
 	fade_layer = CanvasLayer.new()
 	fade_layer.layer = 90
@@ -246,47 +250,80 @@ func build_ui() -> void:
 	apply_pixel(tp)
 	# 单局结算页
 	var sp := mk_page("settle")
-	ui.settle_head = mk_label(sp, "", Rect2(0.05, 0.08, 0.95, 0.16), 28)
-	ui.settle_body = mk_label(sp, "", Rect2(0.05, 0.18, 0.95, 0.34), 20)
-	ui.settle_quip = mk_label(sp, "", Rect2(0.05, 0.36, 0.95, 0.44), 20)
+	add_bg(sp, "result_bg.png")
+	ui.settle_head = mk_label(sp, "", ui_fr(Rect2(320, 74, 640, 56)), 35, UI_INK)
+	ui.settle_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.stamp = mk_icon(sp, "stamp_pass.png", Rect2(990, 74, 64, 54))
+	ui.settle_body = mk_label(sp, "", ui_fr(Rect2(180, 228, 426, 170)), 24, UI_INK)
+	ui.settle_quip = mk_label(sp, "", ui_fr(Rect2(180, 407, 426, 135)), 24, UI_INK)
+	mk_icon(sp, "tanghulu_stick.png", Rect2(800, 338, 160, 14))
+	ui.balls = []
+	for i in 3:
+		ui.balls.append(mk_icon(sp, "tanghulu_ball_off.png", Rect2(816 + i * 48, 324, 32, 27)))
+	ui.buff_plates = []
+	var plate_rects := [Rect2(147, 609, 222, 77), Rect2(437, 609, 192, 77), Rect2(647, 609, 193, 77)]
+	for i in 3:
+		var pl := mk_icon(sp, "buff_plate_%d.png" % (i + 1), plate_rects[i])
+		pl.visible = false
+		ui.buff_plates.append(pl)
 	ui.buff_btns = []
+	var buff_rects := [Rect2(164, 623, 187, 41), Rect2(454, 623, 158, 41), Rect2(664, 623, 158, 41)]
+	var buff_icons := ["buff_speed.png", "buff_stamina.png", "buff_less_stinky.png"]
+	var buff_texts := ["提速+10%\n（永久叠）", "耐力上限+10\n（永久叠）", "臭臭的人变少\n（永久叠）"]
 	for i in 3:
 		var k := i
-		ui.buff_btns.append(mk_button(sp, ["提速+10%（永久叠）", "耐力上限+10（永久叠）", "臭臭的人变少（永久叠）"][i], Rect2(0.05 + i * 0.31, 0.48, 0.34 + i * 0.31, 0.56), func(): apply_buff_choice(k)))
-	mk_button(sp, "继续 → 恢复", Rect2(0.05, 0.62, 0.28, 0.70), open_recovery)
+		ui.buff_btns.append(mk_flat(sp, buff_texts[i], buff_rects[i], func(): apply_buff_choice(k), buff_icons[i], 16, 35))
+	mk_flat(sp, "继续 → 恢复", Rect2(875, 623, 157, 41), open_recovery, "", 19, 0)
+	apply_pixel(sp)
 	# 恢复页
 	var rp := mk_page("recovery")
-	ui.rec_clock = mk_label(rp, "", Rect2(0.05, 0.04, 0.95, 0.10), 22)
-	ui.rec_head = mk_label(rp, "局间恢复：每件事限一次；大表照流；默认洗澡扣游戏10分钟，选不洗澡免扣但下局臭", Rect2(0.05, 0.11, 0.95, 0.17), 20)
+	add_bg(rp, "recovery_shop_bg.png")
+	ui.rec_clock = mk_label(rp, "", ui_fr(Rect2(27, 18, 1226, 38)), 29, UI_INK)
+	ui.rec_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.rec_head = mk_label(rp, "局间恢复：每件事限一次；大表照流；默认洗澡扣游戏10分钟，选不洗澡免扣但下局臭；不吃饭下局掉耐力加快", ui_fr(Rect2(80, 74, 1120, 38)), 24, UI_INK)
 	ui.rec_btns = {}
-	var acts := [["eat", "吃饭 +40精力 / 15s"], ["sleep", "睡觉 +80精力 / 40s"], ["shower_skip", "今天不洗澡（下局臭）/ 0s"], ["cat", "撸猫 +60精力 / 10s"]]
+	var acts := [["eat", "吃饭 +40精力 / 15s", "item_meal.png"], ["sleep", "睡觉 +80精力 / 40s", "item_sleep.png"], ["shower_skip", "今天不洗澡（下局臭）/ 0s", "item_no_shower.png"], ["cat", "撸猫 +60精力 / 10s", "item_cat.png"]]
+	var act_rects := [Rect2(265, 145, 348, 70), Rect2(667, 145, 348, 70), Rect2(265, 262, 348, 71), Rect2(667, 262, 348, 71)]
 	for i in acts.size():
 		var a: Array = acts[i]
-		ui.rec_btns[a[0]] = mk_button(rp, a[1], Rect2(0.05 + (i % 2) * 0.47, 0.19 + (i / 2) * 0.10, 0.50 + (i % 2) * 0.47, 0.27 + (i / 2) * 0.10), func(): recovery_action(a[0]))
-	mk_button(rp, "硬扛接着跑 →", Rect2(0.05, 0.42, 0.28, 0.50), leave_recovery)
-	ui.shop_head = mk_label(rp, "小卖部（金币 %d）" % gold, Rect2(0.05, 0.52, 0.95, 0.58), 22)
+		ui.rec_btns[a[0]] = mk_flat(rp, a[1], act_rects[i], func(): recovery_action(a[0]), a[2], 19, 48)
+	mk_texbtn(rp, "硬扛接着跑 →", Rect2(80, 351, 320, 45), leave_recovery)
+	ui.shop_head = mk_label(rp, "小卖部（金币 %d）" % gold, ui_fr(Rect2(80, 402, 1120, 34)), 27, UI_INK)
 	ui.shop_btns = {}
 	var items := ["object", "bike", "shoes", "drink", "soap", "can", "tape"]
+	var item_icons := {"object": "item_partner.png", "bike": "item_bike.png", "shoes": "item_shoes.png", "drink": "item_energy_drink.png", "soap": "item_soap.png", "can": "item_cat_food.png", "tape": "item_tape.png"}
+	var shop_rects := [Rect2(204, 471, 184, 67), Rect2(433, 471, 184, 67), Rect2(663, 471, 184, 67), Rect2(891, 470, 188, 68), Rect2(204, 578, 184, 66), Rect2(433, 578, 184, 66), Rect2(663, 578, 184, 66)]
 	for i in items.size():
 		var it: String = items[i]
-		ui.shop_btns[it] = mk_button(rp, "%s %d币" % [ITEM_NAMES[it], PRICES[it]], Rect2(0.05 + (i % 4) * 0.235, 0.60 + (i / 4) * 0.10, 0.27 + (i % 4) * 0.235, 0.68 + (i / 4) * 0.10), func(): buy(it))
+		ui.shop_btns[it] = mk_flat(rp, "%s %d币" % [ITEM_NAMES[it], PRICES[it]], shop_rects[i], func(): buy(it), item_icons[it], 19, 40)
 		ui.shop_btns[it].tooltip_text = ITEM_DESC[it]
-	ui.inv_label = mk_label(rp, "", Rect2(0.05, 0.82, 0.95, 0.90), 16)
+	ui.inv_label = mk_label(rp, "", ui_fr(Rect2(27, 686, 1226, 22)), 19, UI_INK)
+	ui.inv_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	apply_pixel(rp)
 	# 学期结算页
 	var sep := mk_page("semester")
-	ui.sem_head = mk_label(sep, "", Rect2(0.05, 0.08, 0.95, 0.18), 30)
-	ui.sem_skewer = mk_label(sep, "", Rect2(0.05, 0.18, 0.95, 0.24), 24)
-	ui.sem_body = mk_label(sep, "", Rect2(0.05, 0.26, 0.95, 0.50), 20)
-	ui.sem_quip = mk_label(sep, "", Rect2(0.05, 0.52, 0.95, 0.60), 22)
-	mk_button(sep, "再来一学期", Rect2(0.05, 0.66, 0.28, 0.74), full_reset)
-	mk_button(sep, "回标题", Rect2(0.30, 0.66, 0.50, 0.74), func(): show_page("title"))
+	add_bg(sep, "semester_result_bg.png")
+	ui.sem_head = mk_label(sep, "", ui_fr(Rect2(315, 72, 648, 58)), 35, UI_INK)
+	ui.sem_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.sem_stamp = mk_icon(sep, "stamp_pass.png", Rect2(985, 70, 64, 54))
+	ui.sem_skewer = mk_label(sep, "", ui_fr(Rect2(91, 178, 1098, 38)), 24)
+	ui.sem_skewer.visible = false
+	ui.sem_balls = mk_skewer(sep, 100, 183, 1080, 27)
+	ui.sem_body = mk_label(sep, "", ui_fr(Rect2(100, 262, 1080, 180)), 24, UI_INK)
+	ui.sem_quip = mk_label(sep, "", ui_fr(Rect2(100, 486, 1080, 40)), 24, UI_INK)
+	mk_flat(sep, "再来一学期", Rect2(71, 599, 286, 42), full_reset, "", 20, 0)
+	mk_flat(sep, "回标题", Rect2(415, 600, 289, 41), func(): show_page("title"), "", 20, 0)
+	apply_pixel(sep)
 	# Esc 进度面板
 	var ep := mk_page("esc")
-	ui.esc_body = mk_label(ep, "", Rect2(0.05, 0.08, 0.95, 0.45), 20)
-	mk_button(ep, "继续跑", Rect2(0.05, 0.50, 0.25, 0.58), toggle_esc)
-	ui.early_btn = mk_button(ep, "提前结束学期", Rect2(0.28, 0.50, 0.52, 0.58), func(): confirm_early = true; refresh_esc())
-	ui.early_confirm = mk_button(ep, "不跑了？体育老师可看着你呢。确认交卷", Rect2(0.05, 0.62, 0.65, 0.70), func(): open_semester("early"))
+	add_bg(ep, "esc_progress_bg.png")
+	ui.esc_body = mk_label(ep, "", ui_fr(Rect2(100, 65, 1080, 265)), 24, UI_INK)
+	mk_flat(ep, "继续跑", Rect2(71, 400, 289, 43), toggle_esc, "", 20, 0)
+	ui.early_btn = mk_flat(ep, "提前结束学期", Rect2(417, 400, 302, 43), func(): confirm_early = true; refresh_esc(), "", 20, 0)
+	ui.early_confirm = mk_flat(ep, "不跑了？体育老师可看着你呢。确认交卷", Rect2(71, 489, 781, 41), func(): open_semester("early"), "", 20, 0)
 	ui.early_confirm.visible = false
+	ui.esc_balls = mk_skewer(ep, 100, 616, 1080, 27)
+	apply_pixel(ep)
 
 func mk_page(n: String) -> Panel:
 	var layer := CanvasLayer.new()
@@ -300,7 +337,7 @@ func mk_page(n: String) -> Panel:
 	pages[n] = layer
 	return p
 
-func mk_label(parent: Node, text: String, fr: Rect2, fsize: int) -> Label:
+func mk_label(parent: Node, text: String, fr: Rect2, fsize: int, col: Color = Color.WHITE) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.anchor_left = fr.position.x
@@ -312,6 +349,7 @@ func mk_label(parent: Node, text: String, fr: Rect2, fsize: int) -> Label:
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
 	l.add_theme_font_override("font", f)
+	l.add_theme_color_override("font_color", col)
 	parent.add_child(l)
 	return l
 
@@ -329,6 +367,143 @@ func mk_button(parent: Node, text: String, fr: Rect2, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
+const UI_INK := Color(0.23, 0.13, 0.08)
+const UI_DIR := "res://assets/ui/"
+
+func ui_fr(r: Rect2) -> Rect2:
+	return Rect2(r.position.x / 1280.0, r.position.y / 720.0, (r.position.x + r.size.x) / 1280.0, (r.position.y + r.size.y) / 720.0)
+
+func add_bg(p: Panel, fname: String) -> void:
+	var t := TextureRect.new()
+	t.texture = load(UI_DIR + fname)
+	t.anchor_right = 1.0
+	t.anchor_bottom = 1.0
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(t)
+
+func mk_icon(parent: Node, fname: String, r: Rect2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(UI_DIR + fname)
+	var fr := ui_fr(r)
+	t.anchor_left = fr.position.x
+	t.anchor_top = fr.position.y
+	t.anchor_right = fr.size.x
+	t.anchor_bottom = fr.size.y
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	return t
+
+func style_quiz() -> void:
+	var pnl: Panel = $Quiz/Panel
+	pnl.anchor_top = 0.0854
+	pnl.anchor_bottom = 0.9146
+	pnl.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var bg := TextureRect.new()
+	bg.texture = load(UI_DIR + "quiz_card_bg.png")
+	bg.anchor_right = 1.0
+	bg.anchor_bottom = 1.0
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pnl.add_child(bg)
+	pnl.move_child(bg, 0)
+	var qfr := func(r: Rect2) -> Rect2: return Rect2(r.position.x / 896.0, r.position.y / 597.0, (r.position.x + r.size.x) / 896.0, (r.position.y + r.size.y) / 597.0)
+	var place := func(c: Control, r: Rect2) -> void:
+		var f: Rect2 = qfr.call(r)
+		c.anchor_left = f.position.x
+		c.anchor_top = f.position.y
+		c.anchor_right = f.size.x
+		c.anchor_bottom = f.size.y
+	place.call(q_stem, Rect2(72, 85, 750, 140))
+	q_stem.add_theme_font_size_override("font_size", 24)
+	q_stem.add_theme_color_override("font_color", UI_INK)
+	place.call(q_time_label, Rect2(72, 240, 400, 52))
+	q_time_label.add_theme_font_size_override("font_size", 20)
+	q_time_label.add_theme_color_override("font_color", Color(0.72, 0.25, 0.10))
+	var opt_rects := [Rect2(72, 300, 750, 56), Rect2(72, 366, 750, 56), Rect2(72, 432, 750, 56)]
+	for i in 3:
+		place.call(q_opts[i], opt_rects[i])
+		dress_btn(q_opts[i], 20)
+	place.call(q_review, Rect2(72, 300, 750, 188))
+	q_review.add_theme_font_size_override("font_size", 20)
+	q_review.add_theme_color_override("font_color", UI_INK)
+	place.call(q_continue, Rect2(72, 498, 750, 54))
+	dress_btn(q_continue, 20)
+
+func mk_skewer(parent: Node, x: float, y: float, span: float, n: int) -> Array:
+	mk_icon(parent, "tanghulu_stick.png", Rect2(x, y + 14, span, 14))
+	var balls := []
+	for i in n:
+		balls.append(mk_icon(parent, "tanghulu_ball_off.png", Rect2(x + i * (span - 32) / (n - 1), y, 32, 27)))
+	return balls
+
+func dress_btn(b: Button, fsize: int) -> void:
+	b.focus_mode = Control.FOCUS_NONE
+	var states := [["normal", "btn_normal.png"], ["hover", "btn_normal.png"], ["pressed", "btn_pressed.png"], ["disabled", "btn_disabled.png"]]
+	for st in states:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(UI_DIR + st[1])
+		sb.texture_margin_left = 11
+		sb.texture_margin_right = 11
+		sb.texture_margin_top = 10
+		sb.texture_margin_bottom = 10
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		b.add_theme_stylebox_override(st[0], sb)
+	b.add_theme_font_size_override("font_size", fsize)
+	b.add_theme_color_override("font_color", UI_INK)
+	b.add_theme_color_override("font_hover_color", Color(0.45, 0.25, 0.10))
+	b.add_theme_color_override("font_pressed_color", Color(0.12, 0.07, 0.04))
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.58, 0.52))
+
+func mk_flat(parent: Node, text: String, r: Rect2, cb: Callable, icon: String, fsize: int, icon_w: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	var fr := ui_fr(r)
+	b.anchor_left = fr.position.x
+	b.anchor_top = fr.position.y
+	b.anchor_right = fr.size.x
+	b.anchor_bottom = fr.size.y
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", fsize)
+	b.add_theme_color_override("font_color", UI_INK)
+	b.add_theme_color_override("font_hover_color", Color(0.45, 0.25, 0.10))
+	b.add_theme_color_override("font_pressed_color", Color(0.12, 0.07, 0.04))
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.58, 0.52))
+	if icon != "":
+		b.icon = load(UI_DIR + icon)
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", icon_w)
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func mk_texbtn(parent: Node, text: String, r: Rect2, cb: Callable) -> Button:
+	var b := mk_button(parent, text, ui_fr(r), cb)
+	b.focus_mode = Control.FOCUS_NONE
+	var states := [["normal", "btn_normal.png"], ["hover", "btn_normal.png"], ["pressed", "btn_pressed.png"], ["disabled", "btn_disabled.png"]]
+	for st in states:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load(UI_DIR + st[1])
+		sb.texture_margin_left = 11
+		sb.texture_margin_right = 11
+		sb.texture_margin_top = 10
+		sb.texture_margin_bottom = 10
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 4
+		sb.content_margin_bottom = 4
+		b.add_theme_stylebox_override(st[0], sb)
+	b.add_theme_color_override("font_color", UI_INK)
+	b.add_theme_color_override("font_hover_color", Color(0.45, 0.25, 0.10))
+	b.add_theme_color_override("font_pressed_color", Color(0.12, 0.07, 0.04))
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.58, 0.52))
+	return b
+
 func show_page(n: String) -> void:
 	page = n
 	if page_first:
@@ -503,6 +678,9 @@ func start_run() -> void:
 	drain_mult *= meta_next_drain; meta_next_drain = 1.0
 	stamina = clampf(stamina, 0.0, stamina_cap)
 	stinky = stinky_next; stinky_next = false
+	hungry = hungry_next; hungry_next = false
+	if hungry:
+		drain_mult *= HUNGER_MULT
 	bike_on = false; bike_rolled = false; bike_confiscated = false
 	object_left = 0.0
 	shield = false
@@ -673,9 +851,13 @@ func _process(delta: float) -> void:
 			if valid_count >= 27:
 				var lit := mini(27, int(sem_t * 9.0))
 				ui.sem_skewer.text = "●".repeat(lit) + "○".repeat(27 - lit)
+				for i in 27:
+					ui.sem_balls[i].texture = load(UI_DIR + ("tanghulu_ball_on.png" if i < lit else "tanghulu_ball_off.png"))
 				ui.sem_head.modulate = Color(1, 0.9, 0.4) if int(sem_t * 6) % 2 == 0 else Color.WHITE
 			else:
 				ui.sem_skewer.text = "●".repeat(valid_count) + "○".repeat(27 - valid_count)
+				for i in 27:
+					ui.sem_balls[i].texture = load(UI_DIR + ("tanghulu_ball_on.png" if i < valid_count else "tanghulu_ball_off.png"))
 		"recovery":
 			semester_elapsed += delta
 			ui.rec_clock.text = "学期剩余 %s　精力 %.0f/%.0f　金币 %d" % [fmt_real(SEMESTER_S - semester_elapsed), stamina, stamina_cap, gold]
@@ -742,6 +924,8 @@ func refresh_esc() -> void:
 		inventory.object, inventory.bike, inventory.shoes, inventory.drink, inventory.soap, inventory.can, inventory.tape,
 		"、".join(achievements) if achievements.size() > 0 else "（暂无）"]
 	ui.early_confirm.visible = confirm_early
+	for i in 27:
+		ui.esc_balls[i].texture = load(UI_DIR + ("tanghulu_ball_on.png" if i < valid_count else "tanghulu_ball_off.png"))
 
 func open_settle() -> void:
 	var valid := finished and dango == 3
@@ -766,11 +950,16 @@ func open_settle() -> void:
 		ui.settle_quip.text = "快过2'11\"，APP怀疑你是体育生替跑。"
 	else:
 		ui.settle_quip.text = "跑步部说：下次记得打卡。"
+	ui.stamp.texture = load(UI_DIR + ("stamp_pass.png" if valid else "stamp_reject.png"))
+	for i in 3:
+		ui.balls[i].texture = load(UI_DIR + ("tanghulu_ball_on.png" if i < dango else "tanghulu_ball_off.png"))
 	AudioMan.play("fanfare" if finished else "sad")
 	if finished:
 		AudioMan.play_voice("finish")
 	for b in ui.buff_btns:
 		b.visible = whole
+	for pl in ui.buff_plates:
+		pl.visible = whole
 	show_page("settle")
 
 func apply_buff_choice(k: int) -> void:
@@ -787,6 +976,8 @@ func apply_buff_choice(k: int) -> void:
 			stinky_reduce_stacks += 1
 	for b in ui.buff_btns:
 		b.visible = false
+	for pl in ui.buff_plates:
+		pl.visible = false
 	ui.settle_quip.text = "buff 已挂上大串签，下一局起生效。"
 
 func open_recovery() -> void:
@@ -845,11 +1036,15 @@ func leave_recovery() -> void:
 	if not recovery_used.has("shower_skip"):
 		semester_elapsed += SHOWER_S
 		say("默认洗澡：游戏10分钟（现实2分钟）已从大表扣掉。")
+	hungry_next = not recovery_used.has("eat")
+	if hungry_next:
+		say("没吃饭：下局掉耐力×1.5，饿着跑吧。")
 	start_run()
 
 func open_semester(reason: String) -> void:
 	sem_t = 0.0
 	var grad := valid_count >= 27
+	var tier_line := ""
 	if grad:
 		ui.sem_head.text = "毕业快乐，学分到账！"
 		ui.sem_quip.text = "27 颗串签串满，一学期的汗没白流。"
@@ -861,16 +1056,20 @@ func open_semester(reason: String) -> void:
 			tier = "补跑战士"
 		ui.sem_head.text = "学期结束：" + tier
 		ui.sem_quip.text = "你的人生将无人在意这次失败"
-		var tier_line := "体育老师的花名册上，你的名字被圈了红。"
+		tier_line = "体育老师的花名册上，你的名字被圈了红。"
 		if valid_count >= 19:
 			tier_line = "差一个学分，毕业照上少一个你。"
 		elif valid_count >= 10:
 			tier_line = "你跑了一半学期，另一半学期跑你。"
-		ui.sem_body.text += "`n" + tier_line
 	ui.sem_body.text = "有效校园跑 %d / 27（%.0f%%）\n整串 %d 次　金币余 %d\n成就：%s\n%s" % [
 		valid_count, valid_count / 27.0 * 100.0, whole_count, gold,
 		"、".join(achievements) if achievements.size() > 0 else "（暂无）",
 		"（提前交卷）" if reason == "early" else ""]
+	ui.sem_stamp.texture = load(UI_DIR + ("stamp_pass.png" if grad else "stamp_reject.png"))
+	for i in 27:
+		ui.sem_balls[i].texture = load(UI_DIR + ("tanghulu_ball_on.png" if i < valid_count else "tanghulu_ball_off.png"))
+	if tier_line != "":
+		ui.sem_body.text += "\n" + tier_line
 	show_page("semester")
 
 func fmt_real(sec: float) -> String:
@@ -1119,6 +1318,8 @@ func _refresh_hud() -> void:
 	var st: String = "状态：" + ("对象代跑" if object_left > 0 else ("自行车" if bike_on else ("冲刺" if sprint and stamina > 0 else ("走" if mode == 0 else "跑")))) + "　道：" + ["内", "中", "外"][lane] + "　串：%d/3" % dango
 	if stinky:
 		st += "　臭臭"
+	if hungry:
+		st += "　饿"
 	if msg != "":
 		st += "　" + msg
 	hud_state.text = st
