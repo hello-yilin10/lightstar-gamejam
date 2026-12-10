@@ -1465,10 +1465,13 @@ func _on_fx_draw() -> void:
 				else:
 					ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
 			"couple":
-				ci.draw_circle(nc + Vector2(-6, 0), 8.0, Color(1.0, 0.5, 0.7))
-				ci.draw_circle(nc + Vector2(6, 0), 8.0, Color(0.9, 0.4, 0.6))
+				# 一人一道：并排走，各占一条跑道
+				var ca := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
+				var cb := track_pos(S0 + float(n.s), lane_offs[int(n.lane) + 1])
+				ci.draw_circle(ca, 8.0, Color(1.0, 0.5, 0.7))
+				ci.draw_circle(cb, 8.0, Color(0.9, 0.4, 0.6))
 				if n.kiss:
-					ci.draw_circle(nc + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
+					ci.draw_circle((ca + cb) / 2.0 + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
 			"sports": ci.draw_circle(nc, 11.0, Color(0.8, 0.1, 0.1))
 			"shouter": ci.draw_circle(nc, 10.0, Color(0.9, 0.3, 0.2))
 			"stinky":
@@ -1574,10 +1577,19 @@ func update_npcs(delta: float) -> void:
 			n.hit_cd = float(n.hit_cd) - delta
 		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
 		var gap_behind := fposmod(ps - float(n.s), LAP_M)
-		if stinky and not bool(n.get("dodged", true)) and gap_ahead < 15.0 and (int(n.lane) == lane or (n.type == "couple" and int(n.lane) + 1 == lane)):
-			n.lane = clampi(int(n.lane) + (1 if int(n.lane) < 2 else -1), 0, 2)
-			n.dodged = true
-			say("臭臭生效：对方主动变道躲你。")
+		if stinky and not bool(n.get("dodged", true)) and gap_ahead < 15.0:
+			if n.type == "couple":
+				var occ := [int(n.lane), int(n.lane) + 1]
+				if occ.has(lane):
+					var alt := 1 - int(n.lane)
+					if not [alt, alt + 1].has(lane):
+						n.lane = alt
+						n.dodged = true
+						say("臭臭生效：情侣整体换边躲你。")
+			elif int(n.lane) == lane:
+				n.lane = clampi(int(n.lane) + (1 if int(n.lane) < 2 else -1), 0, 2)
+				n.dodged = true
+				say("臭臭生效：对方主动变道躲你。")
 		match n.type:
 			"cyclist":
 				if not bool(n.passed) and gap_ahead < 30.0 and gap_behind > 30.0:
