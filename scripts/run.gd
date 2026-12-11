@@ -80,6 +80,7 @@ var heart_tex: Texture2D
 var flag_tex: Texture2D
 var cutscene_tex: Texture2D
 var cutscene_tex_couple: Texture2D
+var cutscene_tex_player: Texture2D
 var cutscene_t := 0.0
 var walker_tex: Texture2D
 var walker_sheets := {}
@@ -182,6 +183,7 @@ func _ready() -> void:
 	flag_tex = load("res://assets/art/fx/checkpoint_flag.png")
 	cutscene_tex = load("res://assets/art/fx/cutscene_bike_caught.jpg")
 	cutscene_tex_couple = load("res://assets/art/fx/cutscene_couple_intervene.jpg")
+	cutscene_tex_player = load("res://assets/art/fx/cutscene_player_caught.jpg")
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
@@ -227,6 +229,13 @@ func _ready() -> void:
 		for n in npcs:
 			if n.type == "couple":
 				n.kiss = true
+	if ua.has("autocaught"):
+		var twp := create_tween()
+		twp.tween_interval(4.0)
+		twp.tween_callback(func():
+			inventory.bike = 1
+			debug_bike_present = true
+			toggle_bike())
 	if ua.has("autointervene"):
 		var twi := create_tween()
 		twi.tween_interval(4.0)
@@ -825,6 +834,9 @@ func toggle_bike() -> void:
 			say("保安笑场放行：下次别报他名字。")
 		if present:
 			bike_confiscated = true
+			ui.cutscene.texture = cutscene_tex_player
+			ui.cutscene_cap.text = "被抓！车本局没收。保安：学分在自己腿上。"
+			cutscene_t = 3.0
 			say("车在保安处，学分在自己腿上。")
 			return
 	bike_on = true
