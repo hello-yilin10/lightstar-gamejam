@@ -80,7 +80,7 @@ func _initialize() -> void:
 	var w: Dictionary = s.debug_spawn("walker", fposmod(s.player_s() + 10.0, 400.0), s.lane)
 	s.simulate(0.1)
 	check(bool(w.dodged) and int(w.lane) != s.lane, "臭臭时占道NPC变道躲你")
-	var j := s.debug_spawn("jogger", fposmod(s.player_s() + 10.0, 400.0), s.lane)
+	var j: Dictionary = s.debug_spawn("jogger", fposmod(s.player_s() + 10.0, 400.0), s.lane)
 	j.dodged = false
 	s.simulate(0.1)
 	check(bool(j.dodged) and int(j.lane) != s.lane, "臭臭时慢跑者也会变道躲你")
