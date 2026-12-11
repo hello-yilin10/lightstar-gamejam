@@ -77,6 +77,7 @@ var mode := 1
 var char_tex: Texture2D
 var cyc_tex: Texture2D
 var heart_tex: Texture2D
+var flag_tex: Texture2D
 var walker_tex: Texture2D
 var walker_sheets := {}
 var walker_meta := {}
@@ -175,6 +176,7 @@ func _ready() -> void:
 	cyc_tex = load("res://assets/art/char/cyclist_left.png")
 	cyc_sheets = {"down": load("res://assets/art/char/cyclist_front.png"), "up": load("res://assets/art/char/cyclist_back.png"), "left": cyc_tex, "right": load("res://assets/art/char/cyclist_right.png")}
 	heart_tex = load("res://assets/art/fx/heart.png")
+	flag_tex = load("res://assets/art/fx/checkpoint_flag.png")
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
@@ -1551,8 +1553,15 @@ func _on_fx_draw() -> void:
 	for i in 3:
 		if not point_done[i]:
 			var mp := track_pos(S0 + POINTS[i], lane_offs[1])
-			ci.draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
-			ci.draw_string(ThemeDB.fallback_font, mp + Vector2(-8, -14), "卡", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+			if flag_tex:
+				var fwf: float = flag_tex.get_width() / 4.0
+				var fhf: float = flag_tex.get_height()
+				var fh := 56.0
+				var fww := fwf / fhf * fh
+				var frf := int(Time.get_ticks_msec() * 0.006) % 4
+				ci.draw_texture_rect_region(flag_tex, Rect2(mp.x - fww * 0.184, mp.y + 6.0 - fh, fww, fh), Rect2(frf * fwf, 0, fwf, fhf))
+			else:
+				ci.draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
 	for i in 3:
 		var dc := Vector2(1180 + i * 26, 70)
 		ci.draw_circle(dc, 10.0, Color(0.8, 0.2, 0.2) if i < dango else Color(0.3, 0.3, 0.3, 0.6))
