@@ -79,6 +79,7 @@ var cyc_tex: Texture2D
 var heart_tex: Texture2D
 var flag_tex: Texture2D
 var cutscene_tex: Texture2D
+var cutscene_tex_couple: Texture2D
 var cutscene_t := 0.0
 var walker_tex: Texture2D
 var walker_sheets := {}
@@ -180,6 +181,7 @@ func _ready() -> void:
 	heart_tex = load("res://assets/art/fx/heart.png")
 	flag_tex = load("res://assets/art/fx/checkpoint_flag.png")
 	cutscene_tex = load("res://assets/art/fx/cutscene_bike_caught.jpg")
+	cutscene_tex_couple = load("res://assets/art/fx/cutscene_couple_intervene.jpg")
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
@@ -225,6 +227,14 @@ func _ready() -> void:
 		for n in npcs:
 			if n.type == "couple":
 				n.kiss = true
+	if ua.has("autointervene"):
+		var twi := create_tween()
+		twi.tween_interval(4.0)
+		twi.tween_callback(func():
+			var n := debug_spawn("couple", fposmod(player_s() + 5.0, LAP_M), 1)
+			n.kiss = true
+			lane = 0
+			do_e())
 	if ua.has("autocatch"):
 		var twc := create_tween()
 		twc.tween_interval(4.0)
@@ -1825,6 +1835,8 @@ func do_e() -> void:
 		event_window = 0.0
 		security_summons += 1
 		security_total += 1
+		ui.cutscene.texture = cutscene_tex
+		ui.cutscene_cap.text = "保安拦车成功！骑车妹：我车呢？保安：学分自己跑。"
 		cutscene_t = 3.0
 		if security_total >= 10 and not achievements.has("保安老熟人"):
 			achievements.append("保安老熟人")
@@ -1842,6 +1854,12 @@ func do_e() -> void:
 			var adjacent := lane == int(n.lane) - 1 or lane == int(n.lane) + 2
 			if dg < 12.0 and adjacent:
 				n.intervened = true
+				ui.cutscene.texture = cutscene_tex_couple
+				if bool(n.kiss):
+					ui.cutscene_cap.text = "介入成功！成就「燃冬主人公」到账，情侣：你谁啊？"
+				else:
+					ui.cutscene_cap.text = "情侣齐刷刷瞪了你一眼，你假装看风景。"
+				cutscene_t = 3.0
 				if bool(n.kiss):
 					if not achievements.has("燃冬主人公"):
 						achievements.append("燃冬主人公")

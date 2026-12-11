@@ -92,6 +92,7 @@ func _initialize() -> void:
 	s.lane = 0
 	s.do_e()
 	check(s.achievements.has("燃冬主人公"), "介入亲嘴得燃冬主人公")
+	check(s.cutscene_t > 0.0 and s.ui.cutscene.texture == s.cutscene_tex_couple, "介入触发情侣插图")
 	# 臭玩家躲行
 	s.start_run()
 	s.stinky = true
