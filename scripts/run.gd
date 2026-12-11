@@ -277,7 +277,7 @@ func build_ui() -> void:
 	ui.start_btn.add_theme_stylebox_override("pressed", sbp)
 	ui.start_btn.add_theme_color_override("font_color", Color.WHITE)
 	ui.start_btn.add_theme_color_override("font_hover_color", GOLD_C)
-	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.925, 0.98, 0.95), 12)
+	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E保安/介入亲嘴　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.925, 0.98, 0.95), 12)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	hint.add_theme_constant_override("outline_size", 3)
@@ -1405,7 +1405,7 @@ func _refresh_hud() -> void:
 	if msg != "":
 		st += "　" + msg
 	hud_state.text = st
-	var keys := "←向内道　→向外道　↓走/跑　Shift冲刺　Esc面板　R重开"
+	var keys := "←向内道　→向外道　↓走/跑　Shift冲刺　E保安/介入亲嘴　Esc面板　R重开"
 	if inventory.bike > 0 and not bike_confiscated:
 		keys += "　B自行车"
 	if inventory.object > 0:
@@ -1417,6 +1417,8 @@ func _refresh_hud() -> void:
 	hud_keys.text = keys
 	if event_window > 0.0:
 		ui.event_label.text = "骑车超车！按 E 召唤保安（%.1fs）" % event_window
+	elif not couple_near().is_empty():
+		ui.event_label.text = "情侣亲嘴！按 E 介入，领「燃冬主人公」"
 	else:
 		ui.event_label.text = ""
 	if warning and not prev_warning:
@@ -1535,6 +1537,10 @@ func _on_fx_draw() -> void:
 				draw_npc(ci, cb, "couple_b", cdir, float(n.get("anim", 0.0)) + 2.0)
 				if n.kiss and heart_tex:
 					var hm := (ca + cb) / 2.0
+					if not couple_near().is_empty() and float(n.s) == float(couple_near().get("s", -1.0)):
+						var bp2 := hm + Vector2(-56, -112)
+						ci.draw_rect(Rect2(bp2, Vector2(112, 24)), Color(1, 1, 1, 0.92))
+						ci.draw_string(ThemeDB.fallback_font, bp2 + Vector2(8, 17), "按 E 介入亲嘴！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.3))
 					var bob := sin(float(n.get("anim", 0.0)) * 2.0) * 2.0
 					var hw := 26.0
 					var hh := hw * heart_tex.get_height() / heart_tex.get_width()
@@ -1740,6 +1746,17 @@ func hit(reason: String, stam: float) -> void:
 		failed = true
 		fail_reason = "瘫倒"
 		pending_mile_gold = 0.0
+
+func couple_near() -> Dictionary:
+	var ps := player_s()
+	for n in npcs:
+		if n.type == "couple" and bool(n.kiss) and not bool(n.intervened):
+			var gap := fposmod(float(n.s) - ps, LAP_M)
+			var dg := minf(gap, LAP_M - gap)
+			var adjacent := lane == int(n.lane) - 1 or lane == int(n.lane) + 2
+			if dg < 12.0 and adjacent:
+				return n
+	return {}
 
 func do_e() -> void:
 	if event_window > 0.0 and not event_cyclist.is_empty():

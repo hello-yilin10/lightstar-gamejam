@@ -30,6 +30,12 @@ func _initialize() -> void:
 		if n.type == "couple":
 			cp = n
 	check(bool(cp.kiss), "情侣保底亲嘴（爱心必现）")
+	cp.s = fposmod(s.player_s() + 5.0, 400.0)
+	cp.lane = 1
+	s.lane = 0
+	check(not s.couple_near().is_empty(), "贴近相邻道触发E介入提示")
+	s.lane = 2
+	check(s.couple_near().is_empty(), "隔两道不提示介入")
 	s.run_index = 20
 	s.start_run()
 	check(has_type(s, "sports") and has_type(s, "shouter"), "19-27关加体育生+喊话")
