@@ -79,6 +79,8 @@ var cyc_tex: Texture2D
 var walker_tex: Texture2D
 var walker_sheets := {}
 var walker_meta := {}
+var npc_sheets := {}
+var npc_meta := {}
 var char_sheets := {}
 var char_anim_t := 0.0
 var sprint := false
@@ -174,6 +176,8 @@ func _ready() -> void:
 	walker_sheets["right"] = load("res://assets/art/char/walker_right.png")
 	# 各方向帧内人物水平中心（脚底统一在 y=31）
 	walker_meta = {"down": 17.0, "up": 15.0, "left": 15.5, "right": 17.0}
+	for t in [["sports", "athlete"], ["jogger", "jogger"], ["couple_a", "couple_a"], ["couple_b", "couple_b"], ["stinky", "stinky"], ["shouter", "shouter"]]:
+		load_npc_set(t[0], t[1])
 	char_sheets["down"] = char_tex
 	char_sheets["up"] = load("res://assets/art/char/runner_back.png")
 	char_sheets["left"] = load("res://assets/art/char/runner_left.png")
@@ -783,7 +787,7 @@ func speed_now() -> float:
 	if object_left > 0.0:
 		return OBJECT_SPD
 	if bike_on:
-		return BIKE_SPD
+		return BIKE_SPD * speed_mult  # 吃速度buff，保证永远快于跑/冲刺
 	var base: float = SPD[2] if (sprint and stamina > 0.0) else SPD[mode]
 	return base * speed_mult
 
@@ -1466,7 +1470,7 @@ func _on_fx_draw() -> void:
 					ci.draw_texture_rect_region(ws, Rect2(nc.x - cxw * k, nc.y + 12.0 - 31.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
 				else:
 					ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
-			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
+			"jogger": draw_npc(ci, nc, "jogger", npc_dir(n), float(n.get("anim", 0.0)))
 			"cyclist":
 				if cyc_tex:
 					var off_c: float = lane_offs[int(n.lane)]
@@ -1488,15 +1492,16 @@ func _on_fx_draw() -> void:
 				# 一人一道：并排走，各占一条跑道
 				var ca := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 				var cb := track_pos(S0 + float(n.s), lane_offs[int(n.lane) + 1])
-				ci.draw_circle(ca, 8.0, Color(1.0, 0.5, 0.7))
-				ci.draw_circle(cb, 8.0, Color(0.9, 0.4, 0.6))
+				var cdir := npc_dir(n)
+				draw_npc(ci, ca, "couple_a", cdir, float(n.get("anim", 0.0)))
+				draw_npc(ci, cb, "couple_b", cdir, float(n.get("anim", 0.0)) + 2.0)
 				if n.kiss:
-					ci.draw_circle((ca + cb) / 2.0 + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
-			"sports": ci.draw_circle(nc, 11.0, Color(0.8, 0.1, 0.1))
-			"shouter": ci.draw_circle(nc, 10.0, Color(0.9, 0.3, 0.2))
+					ci.draw_circle((ca + cb) / 2.0 + Vector2(0, -60), 4.0, Color(1, 0.2, 0.4))
+			"sports": draw_npc(ci, nc, "sports", npc_dir(n), float(n.get("anim", 0.0)))
+			"shouter": draw_npc(ci, nc, "shouter", npc_dir(n), 0.0)
 			"stinky":
 				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
-				ci.draw_circle(nc, 9.0, Color(0.45, 0.65, 0.25))
+				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
 		if not point_done[i]:
 			var mp := track_pos(S0 + POINTS[i], lane_offs[1])
@@ -1535,6 +1540,34 @@ func player_dir() -> String:
 	if absf(a.x) > absf(a.y):
 		return "right" if a.x > 0 else "left"
 	return "down" if a.y > 0 else "up"
+
+func npc_dir(n: Dictionary) -> String:
+	var off: float = lane_offs[int(n.lane)]
+	var t := track_pos(S0 + float(n.s) + 2.0, off) - track_pos(S0 + float(n.s) - 2.0, off)
+	if absf(t.x) >= absf(t.y):
+		return "right" if t.x > 0 else "left"
+	return "down" if t.y > 0 else "up"
+
+func load_npc_set(type: String, prefix: String) -> void:
+	var d := {}
+	d["down"] = load("res://assets/art/char/" + prefix + "_front.png")
+	d["up"] = load("res://assets/art/char/" + prefix + "_back.png")
+	d["left"] = load("res://assets/art/char/" + prefix + "_left.png")
+	d["right"] = load("res://assets/art/char/" + prefix + "_right.png")
+	npc_sheets[type] = d
+	# 帧内人物水平中心；脚底统一 y=32
+	npc_meta[type] = {"down": 16.0, "up": 16.0, "left": 16.75, "right": 15.25}
+
+func draw_npc(ci: CanvasItem, at: Vector2, type: String, dir: String, anim: float) -> void:
+	if not npc_sheets.has(type):
+		ci.draw_circle(at, 9.0, Color(0.6, 0.6, 0.6))
+		return
+	var tex: Texture2D = npc_sheets[type].get(dir, npc_sheets[type]["down"])
+	var cx: float = npc_meta[type].get(dir, 16.0)
+	var k := 64.0 / 30.0   # 与主角/女孩同一像素比例
+	var fr := int(anim) % 4
+	var dw := 32.0 * k
+	ci.draw_texture_rect_region(tex, Rect2(at.x - cx * k, at.y + 12.0 - 32.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
 
 func player_s() -> float:
 	return fposmod(dist, LAP_M)
@@ -1597,6 +1630,12 @@ func update_npcs(delta: float) -> void:
 			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
 		if n.type == "walker":
 			n.anim = float(n.get("anim", 0.0)) + delta * 6.0
+		if n.type == "jogger":
+			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
+		if n.type == "sports":
+			n.anim = float(n.get("anim", 0.0)) + delta * 8.0
+		if n.type in ["couple", "stinky"]:
+			n.anim = float(n.get("anim", 0.0)) + delta * 5.0
 		if n.has("hit_cd") and float(n.hit_cd) > 0.0:
 			n.hit_cd = float(n.hit_cd) - delta
 		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
