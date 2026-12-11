@@ -77,6 +77,7 @@ func _initialize() -> void:
 	check(s.bike_confiscated and not s.bike_on, "保安30%在→没收本局禁用")
 	s.toggle_bike()
 	check(not s.bike_on, "没收后B键失效")
+	s.cutscene_t = 0.0
 	s.inventory.object = 1
 	s.deploy_object()
 	check(s.object_left == 400.0, "对象代跑一圈400m")
