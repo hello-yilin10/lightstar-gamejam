@@ -78,6 +78,8 @@ var char_tex: Texture2D
 var cyc_tex: Texture2D
 var heart_tex: Texture2D
 var flag_tex: Texture2D
+var cutscene_tex: Texture2D
+var cutscene_t := 0.0
 var walker_tex: Texture2D
 var walker_sheets := {}
 var walker_meta := {}
@@ -177,6 +179,7 @@ func _ready() -> void:
 	cyc_sheets = {"down": load("res://assets/art/char/cyclist_front.png"), "up": load("res://assets/art/char/cyclist_back.png"), "left": cyc_tex, "right": load("res://assets/art/char/cyclist_right.png")}
 	heart_tex = load("res://assets/art/fx/heart.png")
 	flag_tex = load("res://assets/art/fx/checkpoint_flag.png")
+	cutscene_tex = load("res://assets/art/fx/cutscene_bike_caught.jpg")
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
@@ -222,6 +225,14 @@ func _ready() -> void:
 		for n in npcs:
 			if n.type == "couple":
 				n.kiss = true
+	if ua.has("autocatch"):
+		var twc := create_tween()
+		twc.tween_interval(4.0)
+		twc.tween_callback(func():
+			var n := debug_spawn("cyclist", fposmod(player_s() + 5.0, LAP_M), lane)
+			event_window = 3.0
+			event_cyclist = n
+			do_e())
 	if ua.has("autofinish"):
 		var twf := create_tween()
 		twf.tween_interval(2.0)
@@ -239,6 +250,29 @@ func _ready() -> void:
 func build_ui() -> void:
 	hud_semester = $HUD/Semester
 	ui.event_label = $HUD/Event
+	var csl := CanvasLayer.new()
+	csl.layer = 80
+	add_child(csl)
+	ui.cutscene = TextureRect.new()
+	ui.cutscene.texture = cutscene_tex
+	ui.cutscene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ui.cutscene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ui.cutscene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.cutscene.offset_left = 320; ui.cutscene.offset_right = -320
+	ui.cutscene.offset_top = 60; ui.cutscene.offset_bottom = -120
+	ui.cutscene.visible = false
+	csl.add_child(ui.cutscene)
+	ui.cutscene_cap = Label.new()
+	ui.cutscene_cap.text = "保安拦车成功！骑车妹：我车呢？保安：学分自己跑。"
+	ui.cutscene_cap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.cutscene_cap.offset_top = -96; ui.cutscene_cap.offset_bottom = -64
+	ui.cutscene_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.cutscene_cap.add_theme_font_size_override("font_size", 24)
+	ui.cutscene_cap.add_theme_color_override("font_color", Color.WHITE)
+	ui.cutscene_cap.add_theme_constant_override("outline_size", 4)
+	ui.cutscene_cap.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	ui.cutscene_cap.visible = false
+	csl.add_child(ui.cutscene_cap)
 	$Quiz/Panel.theme = ui_theme
 	ui_theme = Theme.new()
 	var sf := SystemFont.new()
@@ -871,6 +905,17 @@ func simulate(delta: float) -> void:
 			gold += int(pending_mile_gold)
 
 func _process(delta: float) -> void:
+	if cutscene_t > 0.0:
+		cutscene_t -= delta
+		ui.cutscene.visible = cutscene_t > 0.0
+		ui.cutscene_cap.visible = cutscene_t > 0.0
+		_refresh_hud()
+		queue_redraw()
+		if fx:
+			fx.queue_redraw()
+		return
+	ui.cutscene.visible = false
+	ui.cutscene_cap.visible = false
 	if msg_t > 0.0:
 		msg_t -= delta
 		if msg_t <= 0.0:
@@ -914,6 +959,10 @@ func _process(delta: float) -> void:
 		fx.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if cutscene_t > 0.0:
+		if (event is InputEventKey and event.pressed) or (event is InputEventMouseButton and event.pressed):
+			cutscene_t = 0.0
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F11:
 			var wm := DisplayServer.window_get_mode()
@@ -1765,6 +1814,7 @@ func do_e() -> void:
 		event_window = 0.0
 		security_summons += 1
 		security_total += 1
+		cutscene_t = 3.0
 		if security_total >= 10 and not achievements.has("保安老熟人"):
 			achievements.append("保安老熟人")
 		stamina = clampf(stamina + 15.0, 0.0, stamina_cap)

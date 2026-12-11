@@ -52,6 +52,10 @@ func _initialize() -> void:
 	var st0: float = s.stamina
 	s.do_e()
 	check(s.security_summons == 1 and s.stamina > st0 and not s.npcs.has(cyc), "E召唤保安拦车+回精力")
+	check(s.cutscene_t > 0.0, "拦车成功触发情景插图")
+	var d_cut: float = s.dist
+	s._process(0.5)
+	check(s.dist == d_cut, "插图期间跑步暂停")
 	# 体育生撞伤
 	s.run_index = 20
 	s.start_run()
