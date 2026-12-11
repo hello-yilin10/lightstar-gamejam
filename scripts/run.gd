@@ -253,13 +253,22 @@ func build_ui() -> void:
 	var csl := CanvasLayer.new()
 	csl.layer = 80
 	add_child(csl)
+	ui.cutscene_frame = TextureRect.new()
+	ui.cutscene_frame.texture = load("res://assets/ui/quiz_card_bg.png")
+	ui.cutscene_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ui.cutscene_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ui.cutscene_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.cutscene_frame.offset_left = 280; ui.cutscene_frame.offset_right = -280
+	ui.cutscene_frame.offset_top = 20; ui.cutscene_frame.offset_bottom = -80
+	ui.cutscene_frame.visible = false
+	csl.add_child(ui.cutscene_frame)
 	ui.cutscene = TextureRect.new()
 	ui.cutscene.texture = cutscene_tex
 	ui.cutscene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ui.cutscene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ui.cutscene.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.cutscene.offset_left = 320; ui.cutscene.offset_right = -320
-	ui.cutscene.offset_top = 60; ui.cutscene.offset_bottom = -120
+	ui.cutscene.offset_left = 360; ui.cutscene.offset_right = -360
+	ui.cutscene.offset_top = 100; ui.cutscene.offset_bottom = -160
 	ui.cutscene.visible = false
 	csl.add_child(ui.cutscene)
 	ui.cutscene_cap = Label.new()
@@ -910,6 +919,7 @@ func _process(delta: float) -> void:
 	if cutscene_t > 0.0:
 		cutscene_t -= delta
 		ui.cutscene.visible = cutscene_t > 0.0
+		ui.cutscene_frame.visible = cutscene_t > 0.0
 		ui.cutscene_cap.visible = cutscene_t > 0.0
 		_refresh_hud()
 		queue_redraw()
@@ -917,6 +927,7 @@ func _process(delta: float) -> void:
 			fx.queue_redraw()
 		return
 	ui.cutscene.visible = false
+	ui.cutscene_frame.visible = false
 	ui.cutscene_cap.visible = false
 	if msg_t > 0.0:
 		msg_t -= delta

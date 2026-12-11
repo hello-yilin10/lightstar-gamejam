@@ -53,6 +53,7 @@ func _initialize() -> void:
 	s.do_e()
 	check(s.security_summons == 1 and s.stamina > st0 and not s.npcs.has(cyc), "E召唤保安拦车+回精力")
 	check(s.cutscene_t > 0.0, "拦车成功触发情景插图")
+	check(s.ui.cutscene_frame.texture != null, "插图外框（素材库clipboard卡）已加载")
 	var d_cut: float = s.dist
 	s._process(0.5)
 	check(s.dist == d_cut, "插图期间跑步暂停")
