@@ -275,13 +275,11 @@ func build_ui() -> void:
 	ui.cutscene_cap.text = "保安拦车成功！骑车妹：我车呢？保安：学分自己跑。"
 	ui.cutscene_cap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.cutscene_cap.anchor_top = 1.0
-	ui.cutscene_cap.offset_top = -96; ui.cutscene_cap.offset_bottom = -64
+	ui.cutscene_cap.offset_top = -214; ui.cutscene_cap.offset_bottom = -178
 	ui.cutscene_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui.cutscene_cap.add_theme_font_size_override("font_size", 24)
+	ui.cutscene_cap.add_theme_font_size_override("font_size", 20)
 	ui.cutscene_cap.add_theme_font_override("font", pixel_font())
-	ui.cutscene_cap.add_theme_color_override("font_color", Color.WHITE)
-	ui.cutscene_cap.add_theme_constant_override("outline_size", 4)
-	ui.cutscene_cap.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	ui.cutscene_cap.add_theme_color_override("font_color", UI_INK)
 	ui.cutscene_cap.visible = false
 	csl.add_child(ui.cutscene_cap)
 	$Quiz/Panel.theme = ui_theme
