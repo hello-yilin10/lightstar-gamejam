@@ -174,6 +174,7 @@ func _ready() -> void:
 	char_tex = load("res://assets/art/char/runner_front.png")
 	cyc_tex = load("res://assets/art/char/cyclist_left.png")
 	cyc_sheets = {"down": load("res://assets/art/char/cyclist_front.png"), "up": load("res://assets/art/char/cyclist_back.png"), "left": cyc_tex, "right": load("res://assets/art/char/cyclist_right.png")}
+	heart_tex = load("res://assets/art/fx/heart.png")
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")

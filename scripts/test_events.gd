@@ -19,6 +19,7 @@ func _initialize() -> void:
 	s.checkpoints_enabled = false
 	s.start_run()
 	check(has_type(s, "cyclist") and not has_type(s, "couple") and not has_type(s, "sports"), "1-9关只有第一层事件")
+	check(s.heart_tex != null, "亲嘴爱心图已加载")
 	check(s.cyc_tex != null and int(s.cyc_tex.get_width()) % 2 == 0 and s.cyc_sheets.size() == 4, "骑车四方向两帧精灵图已加载")
 	s.run_index = 12
 	s.start_run()
