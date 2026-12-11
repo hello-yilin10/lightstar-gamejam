@@ -277,7 +277,7 @@ func build_ui() -> void:
 	ui.cutscene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ui.cutscene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ui.cutscene.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.cutscene.offset_left = 360; ui.cutscene.offset_right = -360
+	ui.cutscene.offset_left = 400; ui.cutscene.offset_right = -400
 	ui.cutscene.offset_top = 100; ui.cutscene.offset_bottom = -160
 	ui.cutscene.visible = false
 	csl.add_child(ui.cutscene)
