@@ -65,10 +65,11 @@ func _initialize() -> void:
 	var st1: float = s.stamina
 	s.simulate(0.1)
 	check(s.zone_hit and s.stamina < st1 - 20.0 and s.stagger_t > 0.0, "内道训练段撞伤重扣+踉跄")
-	# 肌贴挡一次
+	# 肌贴挡一次（移除慢跑者避免随机追尾抢盾）
 	s.start_run()
 	s.inventory.tape = 1
 	s.start_run()
+	s.npcs = s.npcs.filter(func(n): return n.type != "jogger")
 	check(s.shield, "肌贴开局自动挂盾")
 	s.lane = 0
 	s.dist = s.sports_zone_s + 5.0
