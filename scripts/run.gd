@@ -1154,16 +1154,20 @@ func load_bank() -> Array:
 			q.type = "effect"
 		for line in b.slice(2):
 			var s: String = line.strip_edges()
-			if s.begins_with("A ") or s.begins_with("A\t"):
+			var om := RegEx.create_from_string("(?:^|\\s)([A-C])\\s+").search_all(s)
+			var single := RegEx.create_from_string("^([A-C])[:：\\s]\\s*(.+)$").search(s)
+			if om.size() >= 2:
 				q.opts = parse_opts(s)
-			elif s.begins_with("正确"):
+			elif single and q.opts.size() < 3:
+				q.opts.append({"letter": single.get_string(1), "text": single.get_string(2).strip_edges()})
+			elif s.begins_with("正确") or s.begins_with("答案"):
 				var cm := RegEx.create_from_string("([A-C])").search(s)
 				if cm:
 					q.correct = cm.get_string(1)
 				var ai := s.find("解析：")
 				if ai >= 0:
 					q.analysis = s.substr(ai + 3).strip_edges()
-			elif s.begins_with("解析"):
+			elif s.begins_with("解析") or s.begins_with("解释"):
 				q.analysis = s
 				if q.type == "effect":
 					for am in RegEx.create_from_string("解析([A-C])[：:](.*?)(?=解析[A-C][：:]|$)").search_all(s):
@@ -1211,6 +1215,9 @@ func parse_effects(s: String) -> Dictionary:
 		var dr := RegEx.create_from_string("下一局精力消耗\\+(\\d+)%").search(body)
 		if dr:
 			e.next_drain = 1.0 + int(dr.get_string(1)) / 100.0
+		var st := RegEx.create_from_string("精力([+-]\\d+)").search(body)
+		if st:
+			e.stam = int(st.get_string(1))
 		if body.contains("免没收"):
 			e.immunity = true
 		eff[letter] = e
@@ -1341,6 +1348,8 @@ func effect_summary(e: Dictionary) -> String:
 		parts.append("下一局精力消耗+%d%%" % int(round((float(e.next_drain) - 1.0) * 100)))
 	if e.has("immunity"):
 		parts.append("下一局自行车免没收一次")
+	if e.has("stam"):
+		parts.append("精力%+d" % int(e.stam))
 	if parts.is_empty():
 		return "无效果（世界暂时安全）"
 	return "、".join(parts)
@@ -1359,6 +1368,8 @@ func apply_effect(e: Dictionary) -> void:
 		meta_next_drain *= float(e.next_drain)
 	if e.has("immunity"):
 		bike_immunity = true
+	if e.has("stam"):
+		stamina = clampf(stamina + float(e.stam), 0.0, stamina_cap)
 
 func _refresh_hud() -> void:
 	hud_time.text = "用时 " + game_time_str() + "　要求 2'11\"~10'00\""
