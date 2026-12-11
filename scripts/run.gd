@@ -268,6 +268,7 @@ func build_ui() -> void:
 	ui.cutscene_cap.offset_top = -96; ui.cutscene_cap.offset_bottom = -64
 	ui.cutscene_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.cutscene_cap.add_theme_font_size_override("font_size", 24)
+	ui.cutscene_cap.add_theme_font_override("font", pixel_font())
 	ui.cutscene_cap.add_theme_color_override("font_color", Color.WHITE)
 	ui.cutscene_cap.add_theme_constant_override("outline_size", 4)
 	ui.cutscene_cap.add_theme_color_override("font_outline_color", Color(0, 0, 0))
