@@ -76,6 +76,7 @@ var lane_f := 1.0
 var mode := 1
 var char_tex: Texture2D
 var cyc_tex: Texture2D
+var heart_tex: Texture2D
 var walker_tex: Texture2D
 var walker_sheets := {}
 var walker_meta := {}
@@ -208,6 +209,12 @@ func _ready() -> void:
 	var ua := OS.get_cmdline_user_args()
 	if ua.has("autostinky"):
 		stinky = true
+	if ua.has("autotier10"):
+		run_index = 9
+	if ua.has("autokiss"):
+		for n in npcs:
+			if n.type == "couple":
+				n.kiss = true
 	if ua.has("autotier19"):
 		run_index = 18
 	if ua.has("autostart"):
@@ -1523,8 +1530,12 @@ func _on_fx_draw() -> void:
 				var cdir := npc_dir(n)
 				draw_npc(ci, ca, "couple_a", cdir, float(n.get("anim", 0.0)))
 				draw_npc(ci, cb, "couple_b", cdir, float(n.get("anim", 0.0)) + 2.0)
-				if n.kiss:
-					ci.draw_circle((ca + cb) / 2.0 + Vector2(0, -60), 4.0, Color(1, 0.2, 0.4))
+				if n.kiss and heart_tex:
+					var hm := (ca + cb) / 2.0
+					var bob := sin(float(n.get("anim", 0.0)) * 2.0) * 2.0
+					var hw := 26.0
+					var hh := hw * heart_tex.get_height() / heart_tex.get_width()
+					ci.draw_texture_rect(heart_tex, Rect2(hm.x - hw / 2.0, hm.y - 81.0 + bob, hw, hh), false)
 			"sports": draw_npc(ci, nc, "sports", npc_dir(n), float(n.get("anim", 0.0)))
 			"shouter":
 				draw_npc(ci, nc, "shouter", npc_dir(n), 0.0)
