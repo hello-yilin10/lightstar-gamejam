@@ -1,0 +1,85 @@
+extends SceneTree
+var failures := 0
+func check(cond: bool, msg: String) -> void:
+	if cond: print("PASS: ", msg)
+	else:
+		failures += 1
+		print("FAIL: ", msg)
+
+func has_type(s, ty: String) -> bool:
+	for n in s.npcs:
+		if n.type == ty:
+			return true
+	return false
+
+func _initialize() -> void:
+	var s = load("res://scenes/main.tscn").instantiate()
+	root.add_child(s)
+	await process_frame
+	s.checkpoints_enabled = false
+	s.start_run()
+	check(has_type(s, "cyclist") and not has_type(s, "couple") and not has_type(s, "sports"), "1-9关只有第一层事件")
+	check(s.cyc_tex != null and int(s.cyc_tex.get_width()) % 6 == 0, "骑车六帧精灵图已加载")
+	s.run_index = 12
+	s.start_run()
+	check(has_type(s, "couple") and not has_type(s, "sports"), "10-18关加情侣")
+	s.run_index = 20
+	s.start_run()
+	check(has_type(s, "sports") and has_type(s, "shouter"), "19-27关加体育生+喊话")
+	# 保安窗口
+	s.run_index = 1
+	s.start_run()
+	var cyc: Dictionary = s.debug_spawn("cyclist", fposmod(s.player_s() - 10.0, 400.0), s.lane)
+	cyc.speed = 22.0
+	for i in 20:
+		s.simulate(0.2)
+		if s.event_window > 0.0:
+			break
+	check(s.event_window > 0.0, "骑车超车触发3秒E窗口")
+	var st0: float = s.stamina
+	s.do_e()
+	check(s.security_summons == 1 and s.stamina > st0 and not s.npcs.has(cyc), "E召唤保安拦车+回精力")
+	# 体育生撞伤
+	s.run_index = 20
+	s.start_run()
+	s.lane = 0
+	s.dist = s.sports_zone_s + 5.0
+	var st1: float = s.stamina
+	s.simulate(0.1)
+	check(s.zone_hit and s.stamina < st1 - 20.0 and s.stagger_t > 0.0, "内道训练段撞伤重扣+踉跄")
+	# 肌贴挡一次
+	s.start_run()
+	s.inventory.tape = 1
+	s.start_run()
+	check(s.shield, "肌贴开局自动挂盾")
+	s.lane = 0
+	s.dist = s.sports_zone_s + 5.0
+	var st2: float = s.stamina
+	s.simulate(0.1)
+	check(not s.shield and absf(s.stamina - st2) < 0.5, "肌贴挡下撞伤不扣精力")
+	# 臭光环
+	s.start_run()
+	s.debug_spawn("stinky", fposmod(s.player_s() + 5.0, 400.0), s.lane)
+	var st3: float = s.stamina
+	s.simulate(1.0)
+	check(st3 - s.stamina > 1.0, "臭光环内耗精加速")
+	# 情侣介入成就
+	s.run_index = 12
+	s.start_run()
+	for n in s.npcs:
+		if n.type == "couple":
+			n.kiss = true
+			n.s = fposmod(s.player_s() + 5.0, 400.0)
+			n.lane = 1
+	s.lane = 0
+	s.do_e()
+	check(s.achievements.has("燃冬主人公"), "介入亲嘴得燃冬主人公")
+	# 臭玩家躲行
+	s.start_run()
+	s.stinky = true
+	var w: Dictionary = s.debug_spawn("walker", fposmod(s.player_s() + 10.0, 400.0), s.lane)
+	s.simulate(0.1)
+	check(bool(w.dodged) and int(w.lane) != s.lane, "臭臭时占道NPC变道躲你")
+	if failures == 0: print("ALL TESTS PASSED")
+	else: print("TESTS FAILED: ", failures)
+	quit(0 if failures == 0 else 1)
