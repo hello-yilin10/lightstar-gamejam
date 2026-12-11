@@ -206,6 +206,8 @@ func _ready() -> void:
 	setup_bg()
 	show_page("title")
 	var ua := OS.get_cmdline_user_args()
+	if ua.has("autostinky"):
+		stinky = true
 	if ua.has("autotier19"):
 		run_index = 18
 	if ua.has("autostart"):
@@ -1561,7 +1563,8 @@ func _on_fx_draw() -> void:
 		var fh := sheet.get_height()
 		var k := 64.0 / fh   # 人物净高统一64px，脚底对齐跑道
 		var dw := fw * k
-		ci.draw_texture_rect_region(sheet, Rect2(c.x - dw / 2.0, c.y + 12.0 - 64.0, dw, 64.0), Rect2(fr * fw, 0, fw, fh))
+		var tint := Color(0.72, 1.12, 0.72) if stinky else Color.WHITE  # 没洗澡：皮肤泛绿
+		ci.draw_texture_rect_region(sheet, Rect2(c.x - dw / 2.0, c.y + 12.0 - 64.0, dw, 64.0), Rect2(fr * fw, 0, fw, fh), tint)
 	else:
 		ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3))
 	if object_left > 0.0:
