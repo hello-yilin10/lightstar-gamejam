@@ -80,6 +80,8 @@ var walker_tex: Texture2D
 var walker_sheets := {}
 var walker_meta := {}
 var npc_sheets := {}
+var cyc_sheets := {}
+var cyc_meta := {}
 var npc_meta := {}
 var char_sheets := {}
 var char_anim_t := 0.0
@@ -169,7 +171,10 @@ var page_first := true
 func _ready() -> void:
 	bank = load_bank()
 	char_tex = load("res://assets/art/char/runner_front.png")
-	cyc_tex = load("res://assets/art/char/cyclist_side.png")
+	cyc_tex = load("res://assets/art/char/cyclist_left.png")
+	cyc_sheets = {"down": load("res://assets/art/char/cyclist_front.png"), "up": load("res://assets/art/char/cyclist_back.png"), "left": cyc_tex, "right": load("res://assets/art/char/cyclist_right.png")}
+	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
+	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
 	walker_sheets["down"] = walker_tex
 	walker_sheets["up"] = load("res://assets/art/char/walker_back.png")
@@ -201,6 +206,8 @@ func _ready() -> void:
 	setup_bg()
 	show_page("title")
 	var ua := OS.get_cmdline_user_args()
+	if ua.has("autotier19"):
+		run_index = 18
 	if ua.has("autostart"):
 		start_run()
 	if ua.has("autofinish"):
@@ -1462,9 +1469,17 @@ func _on_fx_draw() -> void:
 		ci.draw_rect(mrect(47.0, -9.16, 52.5, 9.16), fw, false, 2.0)
 		ci.draw_line(track_pos(S0, -BAND), track_pos(S0, BAND), Color.WHITE, 4.0)
 	if run_index >= 19:
-		var z0 := track_pos(S0 + sports_zone_s, lane_offs[0])
-		var z1 := track_pos(S0 + sports_zone_s + ZONE_LEN, lane_offs[0])
-		ci.draw_line(z0, z1, Color(1, 0.2, 0.2, 0.5), 10.0)
+		# 训练区：沿内道弧线铺红色半透明带（不再用直线弦切弯道）
+		var zpts := PackedVector2Array()
+		var zs := sports_zone_s
+		while zs <= sports_zone_s + ZONE_LEN:
+			zpts.append(track_pos(S0 + zs, lane_offs[0]))
+			zs += 4.0
+		zpts.append(track_pos(S0 + sports_zone_s + ZONE_LEN, lane_offs[0]))
+		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.28), LANE_W * PX * 0.9)
+		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.55), 2.0)
+		var zl := track_pos(S0 + sports_zone_s, lane_offs[0]) + Vector2(-14, -26)
+		ci.draw_string(ThemeDB.fallback_font, zl, "训练区", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.85))
 	for n in npcs:
 		var nc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 		match n.type:
@@ -1489,19 +1504,14 @@ func _on_fx_draw() -> void:
 			"jogger": draw_npc(ci, nc, "jogger", npc_dir(n), float(n.get("anim", 0.0)))
 			"cyclist":
 				if cyc_tex:
-					var off_c: float = lane_offs[int(n.lane)]
-					var tang := track_pos(S0 + float(n.s) + 2.0, off_c) - track_pos(S0 + float(n.s) - 2.0, off_c)
-					var flip := 1.0
-					if absf(tang.x) >= absf(tang.y) and tang.x < 0.0:
-						flip = -1.0
-					var fw: float = cyc_tex.get_width() / 6.0
-					var fh: float = cyc_tex.get_height()
-					var dh := 64.0 / 0.8609  # 骑手净高=主角64px（实测人占帧高86.09%，不含自行车）
-					var dw: float = fw / fh * dh
-					var fr := int(float(n.get("anim", 0.0))) % 6
-					ci.draw_set_transform(nc, 0.0, Vector2(flip, 1.0))
-					ci.draw_texture_rect_region(cyc_tex, Rect2(-dw / 2.0, 12.0 - dh, dw, dh), Rect2(fr * fw, 0, fw, fh))
-					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+					var cdir2 := npc_dir(n)
+					var ctex: Texture2D = cyc_sheets.get(cdir2, cyc_tex)
+					var cm: Dictionary = cyc_meta.get(cdir2, {"k": 2.0, "cx": 14.5, "by": 34.0})
+					var ck: float = cm.k
+					var cfw := ctex.get_width() / 2.0
+					var cfh := ctex.get_height()
+					var fr2 := int(float(n.get("anim", 0.0))) % 2
+					ci.draw_texture_rect_region(ctex, Rect2(nc.x - float(cm.cx) * ck, nc.y + 12.0 - float(cm.by) * ck, cfw * ck, cfh * ck), Rect2(fr2 * cfw, 0, cfw, cfh))
 				else:
 					ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
 			"couple":
@@ -1514,7 +1524,13 @@ func _on_fx_draw() -> void:
 				if n.kiss:
 					ci.draw_circle((ca + cb) / 2.0 + Vector2(0, -60), 4.0, Color(1, 0.2, 0.4))
 			"sports": draw_npc(ci, nc, "sports", npc_dir(n), float(n.get("anim", 0.0)))
-			"shouter": draw_npc(ci, nc, "shouter", npc_dir(n), 0.0)
+			"shouter":
+				draw_npc(ci, nc, "shouter", npc_dir(n), 0.0)
+				var ps_sh := player_s()
+				if ps_sh > sports_zone_s - 70.0 and ps_sh < sports_zone_s + ZONE_LEN:
+					var bp := nc + Vector2(-52, -86)
+					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
+					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
 				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
 				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
