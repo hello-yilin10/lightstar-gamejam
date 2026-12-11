@@ -101,6 +101,7 @@ var bike_on := false
 var bike_rolled := false
 var bike_confiscated := false
 var object_left := 0.0
+var object_used := false
 var shield := false
 var stinky := false
 var pending_mile_gold := 0.0
@@ -704,6 +705,7 @@ func start_run() -> void:
 		drain_mult *= HUNGER_MULT
 	bike_on = false; bike_rolled = false; bike_confiscated = false
 	object_left = 0.0
+	object_used = false
 	shield = false
 	if inventory.tape > 0:
 		inventory.tape -= 1
@@ -756,8 +758,11 @@ func toggle_bike() -> void:
 	bike_on = true
 
 func deploy_object() -> void:
-	if inventory.object <= 0 or object_left > 0.0:
+	if inventory.object <= 0 or object_left > 0.0 or object_used:
+		if object_used:
+			say("对象：一圈代跑已用完，本局不加班。")
 		return
+	object_used = true
 	if stinky:
 		say("对象嫌你臭，拒绝代跑。")
 		return
