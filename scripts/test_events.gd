@@ -25,6 +25,11 @@ func _initialize() -> void:
 	s.run_index = 12
 	s.start_run()
 	check(has_type(s, "couple") and not has_type(s, "sports"), "10-18关加情侣")
+	var cp := {}
+	for n in s.npcs:
+		if n.type == "couple":
+			cp = n
+	check(bool(cp.kiss), "情侣保底亲嘴（爱心必现）")
 	s.run_index = 20
 	s.start_run()
 	check(has_type(s, "sports") and has_type(s, "shouter"), "19-27关加体育生+喊话")

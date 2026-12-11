@@ -1643,7 +1643,7 @@ func spawn_npcs() -> void:
 	npcs.append({"type": "cyclist", "s": fposmod(player_s() - 60.0, LAP_M), "lane": randi() % 3, "speed": 22.0, "passed": false})
 	if tier >= 2:
 		var cl := randi() % 2
-		npcs.append({"type": "couple", "s": randf() * LAP_M, "lane": cl, "speed": 1.2, "kiss": randf() < 0.3, "dodged": false, "intervened": false})
+		npcs.append({"type": "couple", "s": randf() * LAP_M, "lane": cl, "speed": 1.2, "kiss": true, "dodged": false, "intervened": false})  # 12/12：亲嘴保底出现，保证爱心与介入成就玩得到
 	if tier >= 3:
 		npcs.append({"type": "sports", "s": sports_zone_s + 30.0, "lane": 0, "speed": 0.0})
 		npcs.append({"type": "shouter", "s": sports_zone_s - 40.0, "lane": 0, "speed": 0.0})
