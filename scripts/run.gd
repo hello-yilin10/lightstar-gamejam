@@ -229,6 +229,12 @@ func _ready() -> void:
 		for n in npcs:
 			if n.type == "couple":
 				n.kiss = true
+	if ua.has("autoobject"):
+		var two := create_tween()
+		two.tween_interval(4.0)
+		two.tween_callback(func():
+			inventory.object = 1
+			deploy_object())
 	if ua.has("autocaught"):
 		var twp := create_tween()
 		twp.tween_interval(4.0)
@@ -1001,6 +1007,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			var wm := DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if wm == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			return
+		if event.keycode == KEY_F6 and page == "run":
+			# 调试键：发一个对象，免攒520币体验代跑
+			inventory.object = 1
+			say("调试：对象已发，按 O 部署代跑一圈。")
+			return
 		if event.keycode == KEY_F7 and page == "run":
 			# 调试键：循环跳事件层 1→10→19，免跑十几局测情侣/体育生
 			var tiers := [1, 10, 19]
@@ -1677,7 +1688,7 @@ func _on_fx_draw() -> void:
 	else:
 		ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3))
 	if object_left > 0.0:
-		ci.draw_circle(c + Vector2(18, 0), 10.0, Color(1.0, 0.6, 0.8))
+		draw_npc(ci, c + Vector2(20, 0), "couple_b", player_dir(), char_anim_t)
 # ---------- 事件层 ----------
 func player_dir() -> String:
 	var a := track_pos(S0 + dist + 2.0, lane_off(lane_f)) - track_pos(S0 + dist - 2.0, lane_off(lane_f))
