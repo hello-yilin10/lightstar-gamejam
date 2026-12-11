@@ -275,7 +275,7 @@ func build_ui() -> void:
 	ui.cutscene_cap.text = "保安拦车成功！骑车妹：我车呢？保安：学分自己跑。"
 	ui.cutscene_cap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.cutscene_cap.anchor_top = 1.0
-	ui.cutscene_cap.offset_top = -214; ui.cutscene_cap.offset_bottom = -178
+	ui.cutscene_cap.offset_top = -230; ui.cutscene_cap.offset_bottom = -194
 	ui.cutscene_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.cutscene_cap.add_theme_font_size_override("font_size", 20)
 	ui.cutscene_cap.add_theme_font_override("font", pixel_font())
