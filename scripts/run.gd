@@ -211,14 +211,14 @@ func _ready() -> void:
 		stinky = true
 	if ua.has("autotier10"):
 		run_index = 9
-	if ua.has("autokiss"):
-		for n in npcs:
-			if n.type == "couple":
-				n.kiss = true
 	if ua.has("autotier19"):
 		run_index = 18
 	if ua.has("autostart"):
 		start_run()
+	if ua.has("autokiss"):
+		for n in npcs:
+			if n.type == "couple":
+				n.kiss = true
 	if ua.has("autofinish"):
 		var twf := create_tween()
 		twf.tween_interval(2.0)
