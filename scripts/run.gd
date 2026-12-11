@@ -1618,7 +1618,7 @@ func spawn_npcs() -> void:
 		tier = 2
 	# 走路NPC全图只允许一个
 	npcs.append({"type": "walker", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false, "hit_cd": 0.0, "anim": 0.0})
-	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0})
+	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0, "dodged": false})
 	npcs.append({"type": "cyclist", "s": fposmod(player_s() - 60.0, LAP_M), "lane": randi() % 3, "speed": 22.0, "passed": false})
 	if tier >= 2:
 		var cl := randi() % 2
@@ -1684,7 +1684,7 @@ func update_npcs(delta: float) -> void:
 						n.lane = alt
 						n.dodged = true
 						say("臭臭生效：情侣整体换边躲你。")
-			elif int(n.lane) == lane:
+			elif n.type in ["walker", "jogger"] and int(n.lane) == lane:
 				n.lane = clampi(int(n.lane) + (1 if int(n.lane) < 2 else -1), 0, 2)
 				n.dodged = true
 				say("臭臭生效：对方主动变道躲你。")

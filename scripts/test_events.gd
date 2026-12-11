@@ -19,7 +19,7 @@ func _initialize() -> void:
 	s.checkpoints_enabled = false
 	s.start_run()
 	check(has_type(s, "cyclist") and not has_type(s, "couple") and not has_type(s, "sports"), "1-9关只有第一层事件")
-	check(s.cyc_tex != null and int(s.cyc_tex.get_width()) % 6 == 0, "骑车六帧精灵图已加载")
+	check(s.cyc_tex != null and int(s.cyc_tex.get_width()) % 2 == 0 and s.cyc_sheets.size() == 4, "骑车四方向两帧精灵图已加载")
 	s.run_index = 12
 	s.start_run()
 	check(has_type(s, "couple") and not has_type(s, "sports"), "10-18关加情侣")
@@ -80,6 +80,10 @@ func _initialize() -> void:
 	var w: Dictionary = s.debug_spawn("walker", fposmod(s.player_s() + 10.0, 400.0), s.lane)
 	s.simulate(0.1)
 	check(bool(w.dodged) and int(w.lane) != s.lane, "臭臭时占道NPC变道躲你")
+	var j := s.debug_spawn("jogger", fposmod(s.player_s() + 10.0, 400.0), s.lane)
+	j.dodged = false
+	s.simulate(0.1)
+	check(bool(j.dodged) and int(j.lane) != s.lane, "臭臭时慢跑者也会变道躲你")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)
