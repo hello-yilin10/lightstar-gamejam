@@ -229,6 +229,13 @@ func _ready() -> void:
 		for n in npcs:
 			if n.type == "couple":
 				n.kiss = true
+	if ua.has("autograd"):
+		valid_count = 27
+		whole_count = 5
+		cat_count = 3
+		security_total = 10
+		gold = 1314
+		achievements = ["燃冬主人公", "保安之友", "整串大师", "猫奴", "保安老熟人"]
 	if ua.has("autoobject"):
 		var two := create_tween()
 		two.tween_interval(4.0)
