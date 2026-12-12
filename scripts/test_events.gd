@@ -106,6 +106,18 @@ func _initialize() -> void:
 	j.dodged = false
 	s.simulate(0.1)
 	check(bool(j.dodged) and int(j.lane) != s.lane, "臭臭时慢跑者也会变道躲你")
+	# NPC 互躲：同车道快追慢→变道或跟速，不穿透
+	s.npcs_enabled = true
+	s.run_index = 1
+	s.start_run()
+	s.npcs = []
+	var slow := s.debug_spawn("walker", 100.0, 1)
+	var fast := s.debug_spawn("jogger", 95.0, 1)
+	for i in 30:
+		s.update_npcs(0.1)
+	var gap := fposmod(float(slow.s) - float(fast.s), 400.0)
+	var same_lane := int(slow.lane) == int(fast.lane)
+	check((not same_lane) or gap >= 4.0, "NPC快车不穿透慢车（变道或保持车距）")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)

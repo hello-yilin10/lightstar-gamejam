@@ -1820,6 +1820,12 @@ func aura_factor() -> float:
 				return AURA_MULT
 	return 1.0
 
+func npc_lanes(n: Dictionary) -> Array:
+	var ls := [int(n.lane)]
+	if n.type == "couple":
+		ls.append(int(n.lane) + 1)
+	return ls
+
 func update_npcs(delta: float) -> void:
 	var ps := player_s()
 	if event_window > 0.0:
@@ -1827,7 +1833,39 @@ func update_npcs(delta: float) -> void:
 		if event_window <= 0.0:
 			event_cyclist = {}
 	for n in npcs:
-		n.s = fposmod(float(n.s) + float(n.speed) * delta, LAP_M)
+		# NPC 之间也会躲/超：同车道前方近距有更慢者→变道超车，无空道→跟速不穿透
+		var eff := float(n.speed)
+		if n.type in ["walker", "jogger", "cyclist", "stinky"]:
+			var ahead_npc := {}
+			var ahead_gap := 999.0
+			for m in npcs:
+				if m == n or not npc_lanes(m).has(int(n.lane)):
+					continue
+				var g := fposmod(float(m.s) - float(n.s), LAP_M)
+				if g > 0.0 and g < 12.0 and g < ahead_gap:
+					ahead_gap = g
+					ahead_npc = m
+			if not ahead_npc.is_empty() and float(n.speed) > float(ahead_npc.speed):
+				var changed := false
+				for dl: int in [-1, 1]:
+					var nl: int = int(n.lane) + dl
+					if nl < 0 or nl > 2:
+						continue
+					var free := true
+					for m in npcs:
+						if m == n or not npc_lanes(m).has(nl):
+							continue
+						var g2 := fposmod(float(m.s) - float(n.s), LAP_M)
+						if minf(g2, LAP_M - g2) < 14.0:
+							free = false
+							break
+					if free:
+						n.lane = nl
+						changed = true
+						break
+				if not changed:
+					eff = float(ahead_npc.speed)
+		n.s = fposmod(float(n.s) + eff * delta, LAP_M)
 		if n.type == "cyclist":
 			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
 		if n.type == "walker":
