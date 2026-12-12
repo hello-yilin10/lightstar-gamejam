@@ -190,6 +190,11 @@ func _ready() -> void:
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	bike_sheets = {"down": load("res://assets/art/char/player_bike_front.png"), "up": load("res://assets/art/char/player_bike_back.png"), "left": load("res://assets/art/char/player_bike_left.png"), "right": load("res://assets/art/char/player_bike_right.png")}
+	# 高分辨率车图按净高88px缩放（车轮底对齐跑道），不复用NPC的32px比例
+	for bdir in bike_sheets:
+		var bt: Texture2D = bike_sheets[bdir]
+		if bt:
+			bike_meta[bdir] = {"k": 88.0 / bt.get_height(), "cx": bt.get_width() / 4.0, "by": bt.get_height()}
 	bike_meta = {"down": {"k": 1.9563, "cx": 8.0, "by": 38.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 15.0, "by": 34.0}, "right": {"k": 2.1865, "cx": 15.0, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
 	walker_sheets["down"] = walker_tex
