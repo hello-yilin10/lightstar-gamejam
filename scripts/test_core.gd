@@ -58,6 +58,16 @@ func _initialize() -> void:
 	s.bike_on = false
 	s.sprint = false
 	check(s.speed_now() < 20.0 * 1.5, "跑速低于自行车速")
+	s.reset()
+	s.bike_on = true
+	var st0: float = s.stamina
+	s.simulate(1.0)
+	check(absf(st0 - s.stamina - 0.3) < 0.05, "骑车耗精0.3/秒")
+	s.bike_on = false
+	s.mode = 1
+	st0 = s.stamina
+	s.simulate(1.0)
+	check(st0 - s.stamina > 0.5, "跑步耗精比骑车快")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)

@@ -77,6 +77,18 @@ func _initialize() -> void:
 	check(s.bike_confiscated and not s.bike_on, "保安30%在→没收本局禁用")
 	s.toggle_bike()
 	check(not s.bike_on, "没收后B键失效")
+	s.bike_confiscated = false
+	s.bike_on = true
+	s.event_window = 3.0
+	s.event_cyclist = {"type": "cyclist"}
+	var sum0: int = s.security_summons
+	s.do_e()
+	check(s.security_summons == sum0 and s.event_window > 0.0, "自己骑行中不能叫保安抓骑车人")
+	s.bike_on = false
+	s.do_e()
+	check(s.security_summons == sum0 + 1, "下车后E正常叫保安")
+	s.event_window = 0.0
+	s.event_cyclist = {}
 	s.cutscene_t = 0.0
 	s.inventory.object = 1
 	s.deploy_object()

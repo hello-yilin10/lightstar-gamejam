@@ -28,12 +28,13 @@ const WRONG_STAM := 8.0
 const WRONG_TIME := 5.0
 const POINTS := [100.0, 200.0, 300.0]
 const BIKE_SPD := 20.0
+const BIKE_STAM := -0.3   # 骑车耗精/秒：跑步的一半
 const OBJECT_SPD := 14.0
 const PRICES := {"object": 520, "bike": 200, "shoes": 150, "drink": 30, "soap": 20, "can": 40, "tape": 60}
 const ITEM_NAMES := {"object": "对象", "bike": "自行车", "shoes": "跑鞋", "drink": "能量饮料", "soap": "肥皂", "can": "猫罐头", "tape": "肌贴"}
 const ITEM_DESC := {
 	"object": "对象：O 键部署后替你跑一圈400m（速度14、不耗精力）；该圈打卡仍要你自己答；你臭臭时拒绝部署。",
-	"bike": "自行车：B 键骑/下，速度20、不耗精力；每局首次上车30%概率保安在→当场没收本局禁用；骑行时撞伤规则照旧。",
+	"bike": "自行车：B 键骑/下，速度20、耗精0.3/秒（跑步的一半）；每局首次上车60%概率保安在→当场没收本局禁用；骑行时不能叫保安抓其他骑车人；撞伤规则照旧。",
 	"shoes": "跑鞋：永久速度+10%，可叠但每层递减；下一局起生效。",
 	"drink": "能量饮料：跑中按 1 喝，精力+40；配料表第一位是糖。",
 	"soap": "肥皂：跑中按 2 用，清除臭臭状态，对象恢复接单。",
@@ -862,7 +863,7 @@ func toggle_bike() -> void:
 		return
 	if not bike_rolled:
 		bike_rolled = true
-		var present := debug_bike_present or randf() < 0.30
+		var present := debug_bike_present or randf() < 0.60
 		if bike_immunity:
 			bike_immunity = false
 			present = false
@@ -929,8 +930,12 @@ func simulate(delta: float) -> void:
 	char_anim_t += delta * CHAR_FPS[idx]
 	var rate: float = STAM[idx]
 	var aura := aura_factor()
-	if object_left > 0.0 or bike_on:
+	if object_left > 0.0:
 		rate = 0.0
+	elif bike_on:
+		rate = BIKE_STAM * drain_mult
+		if aura > 1.0:
+			rate *= aura
 	elif aura > 1.0:
 		# 臭圈内：跑步耗精×1.8；走路再生转为掉精×1.8
 		rate = (rate if rate < 0.0 else -1.0) * drain_mult * aura
@@ -1972,6 +1977,9 @@ func couple_near() -> Dictionary:
 
 func do_e() -> void:
 	if event_window > 0.0 and not event_cyclist.is_empty():
+		if bike_on:
+			say("自己正骑着车，不能叫保安抓别人。先B下车再按E。")
+			return
 		npcs.erase(event_cyclist)
 		event_cyclist = {}
 		event_window = 0.0
