@@ -111,8 +111,8 @@ func _initialize() -> void:
 	s.run_index = 1
 	s.start_run()
 	s.npcs = []
-	var slow := s.debug_spawn("walker", 100.0, 1)
-	var fast := s.debug_spawn("jogger", 95.0, 1)
+	var slow: Dictionary = s.debug_spawn("walker", 100.0, 1)
+	var fast: Dictionary = s.debug_spawn("jogger", 95.0, 1)
 	for i in 30:
 		s.update_npcs(0.1)
 	var gap := fposmod(float(slow.s) - float(fast.s), 400.0)
