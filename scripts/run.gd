@@ -194,7 +194,7 @@ func _ready() -> void:
 	for bdir in bike_sheets:
 		var bt: Texture2D = bike_sheets[bdir]
 		if bt:
-			bike_meta[bdir] = {"k": 88.0 / bt.get_height(), "cx": bt.get_width() / 4.0, "by": bt.get_height()}
+			bike_meta[bdir] = {"k": 74.0 / bt.get_height(), "cx": bt.get_width() / 4.0, "by": bt.get_height()}  # 与骑车NPC同高74px
 	walker_tex = load("res://assets/art/char/walker_front.png")
 	walker_sheets["down"] = walker_tex
 	walker_sheets["up"] = load("res://assets/art/char/walker_back.png")
@@ -1713,7 +1713,11 @@ func _on_fx_draw() -> void:
 		var bfh := btex.get_height()
 		var bfr := int(char_anim_t) % 2
 		var btint := Color(0.72, 1.12, 0.72) if stinky else Color.WHITE
-		ci.draw_texture_rect_region(btex, Rect2(c.x - float(bm.cx) * bk, c.y + 12.0 - float(bm.by) * bk, bfw * bk, bfh * bk), Rect2(bfr * bfw, 0, bfw, bfh), btint)
+		# 侧视图原生朝左：右行时水平翻转
+		var bflip := -1.0 if bdir == "right" else 1.0
+		ci.draw_set_transform(c, 0.0, Vector2(bflip, 1.0))
+		ci.draw_texture_rect_region(btex, Rect2(-float(bm.cx) * bk, 12.0 - float(bm.by) * bk, bfw * bk, bfh * bk), Rect2(bfr * bfw, 0, bfw, bfh), btint)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	elif char_tex:
 		# 四方向精灵图：down正面 / up背面 / left左侧 / right右侧，按移动方向切换
 		var sheet: Texture2D = char_sheets.get(player_dir(), char_sheets["down"])
