@@ -21,16 +21,16 @@ func _ready() -> void:
 	streams["alarm"] = tone(520.0, 0.12, 0.25)  # 慢速警告柔化
 	streams["bgm"] = melody([392, 440, 494, 440, 392, 330, 392, 440], 0.25)
 	streams["bgm"].loop_mode = AudioStreamWAV.LOOP_FORWARD
-	streams["bgm"].loop_end = streams["bgm"].data.size() / 2
+	streams["bgm"].loop_end = loop_frames(streams["bgm"])
 	var ts = load("res://assets/audio/bgm_title_norm.wav")
 	if ts:
 		ts.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		ts.loop_end = ts.data.size() / 2
+		ts.loop_end = loop_frames(ts)
 		bgm_title = ts
 	var rs = load("res://assets/audio/bgm_run_norm.wav")
 	if rs:
 		rs.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		rs.loop_end = rs.data.size() / 2
+		rs.loop_end = loop_frames(rs)
 		bgm_run = rs
 	# 响度统一：所有SFX峰值归一到0.5；高音/噪声类先低通柔化
 	for sn in ["ding", "buzz", "coin", "fanfare", "sad", "thud", "purr", "whistle", "alarm"]:
@@ -100,6 +100,10 @@ func noise(dur: float, vol: float) -> AudioStreamWAV:
 	w.mix_rate = rate
 	w.data = data
 	return w
+
+func loop_frames(s: AudioStreamWAV) -> int:
+	# 立体声每帧4字节、单声道2字节；loop_end按帧数算，否则循环点越界不循环
+	return s.data.size() / (4 if s.stereo else 2)
 
 func norm_peak(s: AudioStreamWAV, target: float) -> void:
 	var d := s.data
