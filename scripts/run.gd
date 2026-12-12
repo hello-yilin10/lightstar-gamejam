@@ -76,9 +76,22 @@ var lane_f := 1.0
 var mode := 1
 var char_tex: Texture2D
 var cyc_tex: Texture2D
+var heart_tex: Texture2D
+var flag_tex: Texture2D
+var cutscene_tex: Texture2D
+var cutscene_tex_couple: Texture2D
+var cutscene_tex_player: Texture2D
+
+var cutscene_t := 0.0
 var walker_tex: Texture2D
 var walker_sheets := {}
 var walker_meta := {}
+var npc_sheets := {}
+var cyc_sheets := {}
+var cyc_meta := {}
+var bike_sheets := {}
+var bike_meta := {}
+var npc_meta := {}
 var char_sheets := {}
 var char_anim_t := 0.0
 var sprint := false
@@ -99,6 +112,7 @@ var bike_on := false
 var bike_rolled := false
 var bike_confiscated := false
 var object_left := 0.0
+var object_used := false
 var shield := false
 var stinky := false
 var pending_mile_gold := 0.0
@@ -166,7 +180,23 @@ var page_first := true
 func _ready() -> void:
 	bank = load_bank()
 	char_tex = load("res://assets/art/char/runner_front.png")
-	cyc_tex = load("res://assets/art/char/cyclist_side.png")
+	cyc_tex = load("res://assets/art/char/cyclist_left.png")
+	cyc_sheets = {"down": load("res://assets/art/char/cyclist_front.png"), "up": load("res://assets/art/char/cyclist_back.png"), "left": cyc_tex, "right": load("res://assets/art/char/cyclist_right.png")}
+	heart_tex = load("res://assets/art/fx/heart.png")
+	flag_tex = load("res://assets/art/fx/checkpoint_flag.png")
+	cutscene_tex = load("res://assets/art/fx/cutscene_bike_caught.jpg")
+	cutscene_tex_couple = load("res://assets/art/fx/cutscene_couple_intervene.jpg")
+	cutscene_tex_player = load("res://assets/art/fx/cutscene_player_caught.jpg")
+	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
+	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
+	# 左右共用高分侧视图（原生朝左，右行翻转），避免低分辨率左图发糊/宽度跳变
+	var bike_side := load("res://assets/art/char/player_bike_side.png")
+	bike_sheets = {"down": load("res://assets/art/char/player_bike_front.png"), "up": load("res://assets/art/char/player_bike_back.png"), "left": bike_side, "right": bike_side}
+	# 高分辨率车图按净高88px缩放（车轮底对齐跑道），不复用NPC的32px比例
+	for bdir in bike_sheets:
+		var bt: Texture2D = bike_sheets[bdir]
+		if bt:
+			bike_meta[bdir] = {"k": 74.0 / bt.get_height(), "cx": bt.get_width() / 4.0, "by": bt.get_height()}  # 与骑车NPC同高74px
 	walker_tex = load("res://assets/art/char/walker_front.png")
 	walker_sheets["down"] = walker_tex
 	walker_sheets["up"] = load("res://assets/art/char/walker_back.png")
@@ -174,6 +204,8 @@ func _ready() -> void:
 	walker_sheets["right"] = load("res://assets/art/char/walker_right.png")
 	# 各方向帧内人物水平中心（脚底统一在 y=31）
 	walker_meta = {"down": 17.0, "up": 15.0, "left": 15.5, "right": 17.0}
+	for t in [["sports", "athlete"], ["jogger", "jogger"], ["couple_a", "couple_a"], ["couple_b", "couple_b"], ["stinky", "stinky"], ["shouter", "shouter"]]:
+		load_npc_set(t[0], t[1])
 	char_sheets["down"] = char_tex
 	char_sheets["up"] = load("res://assets/art/char/runner_back.png")
 	char_sheets["left"] = load("res://assets/art/char/runner_left.png")
@@ -196,8 +228,69 @@ func _ready() -> void:
 	setup_bg()
 	show_page("title")
 	var ua := OS.get_cmdline_user_args()
+	if ua.has("autostinky"):
+		stinky = true
+	if ua.has("autotier10"):
+		run_index = 9
+	if ua.has("autotier19"):
+		run_index = 18
+	if ua.has("autoanswer"):
+		var twa := create_tween()
+		twa.tween_interval(9.0)
+		twa.tween_callback(func():
+			if quiz_open and quiz_phase == "question":
+				answer(current_q.correct if current_q.type == "normal" else "A"))
+	if ua.has("autoquizoff"):
+		checkpoints_enabled = false
 	if ua.has("autostart"):
 		start_run()
+	if ua.has("autokiss"):
+		for n in npcs:
+			if n.type == "couple":
+				n.kiss = true
+	if ua.has("autobike"):
+		var twb := create_tween()
+		twb.tween_interval(1.0)
+		twb.tween_callback(func():
+			inventory.bike = 1
+			bike_rolled = true
+			bike_on = true)
+	if ua.has("autograd"):
+		valid_count = 27
+		whole_count = 5
+		cat_count = 3
+		security_total = 10
+		gold = 1314
+		achievements = ["燃冬主人公", "保安之友", "整串大师", "猫奴", "保安老熟人"]
+	if ua.has("autoobject"):
+		var two := create_tween()
+		two.tween_interval(4.0)
+		two.tween_callback(func():
+			inventory.object = 1
+			deploy_object())
+	if ua.has("autocaught"):
+		var twp := create_tween()
+		twp.tween_interval(4.0)
+		twp.tween_callback(func():
+			inventory.bike = 1
+			debug_bike_present = true
+			toggle_bike())
+	if ua.has("autointervene"):
+		var twi := create_tween()
+		twi.tween_interval(4.0)
+		twi.tween_callback(func():
+			var n := debug_spawn("couple", fposmod(player_s() + 5.0, LAP_M), 1)
+			n.kiss = true
+			lane = 0
+			do_e())
+	if ua.has("autocatch"):
+		var twc := create_tween()
+		twc.tween_interval(4.0)
+		twc.tween_callback(func():
+			var n := debug_spawn("cyclist", fposmod(player_s() + 5.0, LAP_M), lane)
+			event_window = 3.0
+			event_cyclist = n
+			do_e())
 	if ua.has("autofinish"):
 		var twf := create_tween()
 		twf.tween_interval(2.0)
@@ -215,6 +308,38 @@ func _ready() -> void:
 func build_ui() -> void:
 	hud_semester = $HUD/Semester
 	ui.event_label = $HUD/Event
+	var csl := CanvasLayer.new()
+	csl.layer = 80
+	add_child(csl)
+	ui.cutscene_frame = TextureRect.new()
+	ui.cutscene_frame.texture = load("res://assets/ui/quiz_card_bg.png")
+	ui.cutscene_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ui.cutscene_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ui.cutscene_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.cutscene_frame.offset_left = 280; ui.cutscene_frame.offset_right = -280
+	ui.cutscene_frame.offset_top = 20; ui.cutscene_frame.offset_bottom = -80
+	ui.cutscene_frame.visible = false
+	csl.add_child(ui.cutscene_frame)
+	ui.cutscene = TextureRect.new()
+	ui.cutscene.texture = cutscene_tex
+	ui.cutscene.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ui.cutscene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ui.cutscene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.cutscene.offset_left = 400; ui.cutscene.offset_right = -400
+	ui.cutscene.offset_top = 100; ui.cutscene.offset_bottom = -160
+	ui.cutscene.visible = false
+	csl.add_child(ui.cutscene)
+	ui.cutscene_cap = Label.new()
+	ui.cutscene_cap.text = "保安拦车成功！骑车妹：我车呢？保安：学分自己跑。"
+	ui.cutscene_cap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.cutscene_cap.anchor_top = 1.0
+	ui.cutscene_cap.offset_top = -230; ui.cutscene_cap.offset_bottom = -194
+	ui.cutscene_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.cutscene_cap.add_theme_font_size_override("font_size", 20)
+	ui.cutscene_cap.add_theme_font_override("font", pixel_font())
+	ui.cutscene_cap.add_theme_color_override("font_color", UI_INK)
+	ui.cutscene_cap.visible = false
+	csl.add_child(ui.cutscene_cap)
 	$Quiz/Panel.theme = ui_theme
 	ui_theme = Theme.new()
 	var sf := SystemFont.new()
@@ -253,7 +378,7 @@ func build_ui() -> void:
 	ui.start_btn.add_theme_stylebox_override("pressed", sbp)
 	ui.start_btn.add_theme_color_override("font_color", Color.WHITE)
 	ui.start_btn.add_theme_color_override("font_hover_color", GOLD_C)
-	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E交互　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.925, 0.98, 0.95), 12)
+	var hint := mk_label(tp, "←向内道　→向外道　↓走/跑　Shift冲刺　B自行车　O对象　1饮料　2肥皂　E保安/介入亲嘴　Esc面板　M静音　F11全屏　R重开", Rect2(0.02, 0.925, 0.98, 0.95), 12)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.9))
 	hint.add_theme_constant_override("outline_size", 3)
@@ -700,6 +825,7 @@ func start_run() -> void:
 		drain_mult *= HUNGER_MULT
 	bike_on = false; bike_rolled = false; bike_confiscated = false
 	object_left = 0.0
+	object_used = false
 	shield = false
 	if inventory.tape > 0:
 		inventory.tape -= 1
@@ -747,13 +873,19 @@ func toggle_bike() -> void:
 			say("保安笑场放行：下次别报他名字。")
 		if present:
 			bike_confiscated = true
+			ui.cutscene.texture = cutscene_tex_player
+			ui.cutscene_cap.text = "被抓！车本局没收。保安：学分在自己腿上。"
+			cutscene_t = 3.0
 			say("车在保安处，学分在自己腿上。")
 			return
 	bike_on = true
 
 func deploy_object() -> void:
-	if inventory.object <= 0 or object_left > 0.0:
+	if inventory.object <= 0 or object_left > 0.0 or object_used:
+		if object_used:
+			say("对象：一圈代跑已用完，本局不加班。")
 		return
+	object_used = true
 	if stinky:
 		say("对象嫌你臭，拒绝代跑。")
 		return
@@ -783,7 +915,7 @@ func speed_now() -> float:
 	if object_left > 0.0:
 		return OBJECT_SPD
 	if bike_on:
-		return BIKE_SPD
+		return BIKE_SPD * speed_mult  # 吃速度buff，保证永远快于跑/冲刺
 	var base: float = SPD[2] if (sprint and stamina > 0.0) else SPD[mode]
 	return base * speed_mult
 
@@ -843,6 +975,19 @@ func simulate(delta: float) -> void:
 			gold += int(pending_mile_gold)
 
 func _process(delta: float) -> void:
+	if cutscene_t > 0.0:
+		cutscene_t -= delta
+		ui.cutscene.visible = cutscene_t > 0.0
+		ui.cutscene_frame.visible = cutscene_t > 0.0
+		ui.cutscene_cap.visible = cutscene_t > 0.0
+		_refresh_hud()
+		queue_redraw()
+		if fx:
+			fx.queue_redraw()
+		return
+	ui.cutscene.visible = false
+	ui.cutscene_frame.visible = false
+	ui.cutscene_cap.visible = false
 	if msg_t > 0.0:
 		msg_t -= delta
 		if msg_t <= 0.0:
@@ -886,10 +1031,27 @@ func _process(delta: float) -> void:
 		fx.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if cutscene_t > 0.0:
+		if (event is InputEventKey and event.pressed) or (event is InputEventMouseButton and event.pressed):
+			cutscene_t = 0.0
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F11:
 			var wm := DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if wm == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			return
+		if event.keycode == KEY_F5 and page == "run":
+			# 调试键：直接上车免掷骰，测试主角骑车
+			inventory.bike = 1
+			bike_rolled = true
+			bike_confiscated = false
+			bike_on = true
+			say("调试：已上车，20m/s 巡航，再按 B 下车。")
+			return
+		if event.keycode == KEY_F6 and page == "run":
+			# 调试键：发一个对象，免攒520币体验代跑
+			inventory.object = 1
+			say("调试：对象已发，按 O 部署代跑一圈。")
 			return
 		if event.keycode == KEY_F7 and page == "run":
 			# 调试键：循环跳事件层 1→10→19，免跑十几局测情侣/体育生
@@ -1145,16 +1307,20 @@ func load_bank() -> Array:
 			q.type = "effect"
 		for line in b.slice(2):
 			var s: String = line.strip_edges()
-			if s.begins_with("A ") or s.begins_with("A\t"):
+			var om := RegEx.create_from_string("(?:^|\\s)([A-C])\\s+").search_all(s)
+			var single := RegEx.create_from_string("^([A-C])[:：\\s]\\s*(.+)$").search(s)
+			if om.size() >= 2:
 				q.opts = parse_opts(s)
-			elif s.begins_with("正确"):
+			elif single and q.opts.size() < 3:
+				q.opts.append({"letter": single.get_string(1), "text": single.get_string(2).strip_edges()})
+			elif s.begins_with("正确") or s.begins_with("答案"):
 				var cm := RegEx.create_from_string("([A-C])").search(s)
 				if cm:
 					q.correct = cm.get_string(1)
 				var ai := s.find("解析：")
 				if ai >= 0:
 					q.analysis = s.substr(ai + 3).strip_edges()
-			elif s.begins_with("解析"):
+			elif s.begins_with("解析") or s.begins_with("解释"):
 				q.analysis = s
 				if q.type == "effect":
 					for am in RegEx.create_from_string("解析([A-C])[：:](.*?)(?=解析[A-C][：:]|$)").search_all(s):
@@ -1202,6 +1368,9 @@ func parse_effects(s: String) -> Dictionary:
 		var dr := RegEx.create_from_string("下一局精力消耗\\+(\\d+)%").search(body)
 		if dr:
 			e.next_drain = 1.0 + int(dr.get_string(1)) / 100.0
+		var st := RegEx.create_from_string("精力([+-]\\d+)").search(body)
+		if st:
+			e.stam = int(st.get_string(1))
 		if body.contains("免没收"):
 			e.immunity = true
 		eff[letter] = e
@@ -1332,6 +1501,8 @@ func effect_summary(e: Dictionary) -> String:
 		parts.append("下一局精力消耗+%d%%" % int(round((float(e.next_drain) - 1.0) * 100)))
 	if e.has("immunity"):
 		parts.append("下一局自行车免没收一次")
+	if e.has("stam"):
+		parts.append("精力%+d" % int(e.stam))
 	if parts.is_empty():
 		return "无效果（世界暂时安全）"
 	return "、".join(parts)
@@ -1350,6 +1521,8 @@ func apply_effect(e: Dictionary) -> void:
 		meta_next_drain *= float(e.next_drain)
 	if e.has("immunity"):
 		bike_immunity = true
+	if e.has("stam"):
+		stamina = clampf(stamina + float(e.stam), 0.0, stamina_cap)
 
 func _refresh_hud() -> void:
 	hud_time.text = "用时 " + game_time_str() + "　要求 2'11\"~10'00\""
@@ -1366,7 +1539,7 @@ func _refresh_hud() -> void:
 	if msg != "":
 		st += "　" + msg
 	hud_state.text = st
-	var keys := "←向内道　→向外道　↓走/跑　Shift冲刺　Esc面板　R重开"
+	var keys := "←向内道　→向外道　↓走/跑　Shift冲刺　E保安/介入亲嘴　Esc面板　R重开"
 	if inventory.bike > 0 and not bike_confiscated:
 		keys += "　B自行车"
 	if inventory.object > 0:
@@ -1378,6 +1551,8 @@ func _refresh_hud() -> void:
 	hud_keys.text = keys
 	if event_window > 0.0:
 		ui.event_label.text = "骑车超车！按 E 召唤保安（%.1fs）" % event_window
+	elif not couple_near().is_empty():
+		ui.event_label.text = "情侣亲嘴！按 E 介入，领「燃冬主人公」"
 	else:
 		ui.event_label.text = ""
 	if warning and not prev_warning:
@@ -1442,9 +1617,17 @@ func _on_fx_draw() -> void:
 		ci.draw_rect(mrect(47.0, -9.16, 52.5, 9.16), fw, false, 2.0)
 		ci.draw_line(track_pos(S0, -BAND), track_pos(S0, BAND), Color.WHITE, 4.0)
 	if run_index >= 19:
-		var z0 := track_pos(S0 + sports_zone_s, lane_offs[0])
-		var z1 := track_pos(S0 + sports_zone_s + ZONE_LEN, lane_offs[0])
-		ci.draw_line(z0, z1, Color(1, 0.2, 0.2, 0.5), 10.0)
+		# 训练区：沿内道弧线铺红色半透明带（不再用直线弦切弯道）
+		var zpts := PackedVector2Array()
+		var zs := sports_zone_s
+		while zs <= sports_zone_s + ZONE_LEN:
+			zpts.append(track_pos(S0 + zs, lane_offs[0]))
+			zs += 4.0
+		zpts.append(track_pos(S0 + sports_zone_s + ZONE_LEN, lane_offs[0]))
+		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.28), LANE_W * PX * 0.9)
+		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.55), 2.0)
+		var zl := track_pos(S0 + sports_zone_s, lane_offs[0]) + Vector2(-14, -26)
+		ci.draw_string(ThemeDB.fallback_font, zl, "训练区", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.85))
 	for n in npcs:
 		var nc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 		match n.type:
@@ -1466,42 +1649,59 @@ func _on_fx_draw() -> void:
 					ci.draw_texture_rect_region(ws, Rect2(nc.x - cxw * k, nc.y + 12.0 - 31.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
 				else:
 					ci.draw_circle(nc, 9.0, Color(0.6, 0.6, 0.6))
-			"jogger": ci.draw_circle(nc, 9.0, Color(0.3, 0.5, 0.9))
+			"jogger": draw_npc(ci, nc, "jogger", npc_dir(n), float(n.get("anim", 0.0)))
 			"cyclist":
 				if cyc_tex:
-					var off_c: float = lane_offs[int(n.lane)]
-					var tang := track_pos(S0 + float(n.s) + 2.0, off_c) - track_pos(S0 + float(n.s) - 2.0, off_c)
-					var flip := 1.0
-					if absf(tang.x) >= absf(tang.y) and tang.x < 0.0:
-						flip = -1.0
-					var fw: float = cyc_tex.get_width() / 6.0
-					var fh: float = cyc_tex.get_height()
-					var dh := 64.0 / 0.8609  # 骑手净高=主角64px（实测人占帧高86.09%，不含自行车）
-					var dw: float = fw / fh * dh
-					var fr := int(float(n.get("anim", 0.0))) % 6
-					ci.draw_set_transform(nc, 0.0, Vector2(flip, 1.0))
-					ci.draw_texture_rect_region(cyc_tex, Rect2(-dw / 2.0, 12.0 - dh, dw, dh), Rect2(fr * fw, 0, fw, fh))
-					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+					var cdir2 := npc_dir(n)
+					var ctex: Texture2D = cyc_sheets.get(cdir2, cyc_tex)
+					var cm: Dictionary = cyc_meta.get(cdir2, {"k": 2.0, "cx": 14.5, "by": 34.0})
+					var ck: float = cm.k
+					var cfw := ctex.get_width() / 2.0
+					var cfh := ctex.get_height()
+					var fr2 := int(float(n.get("anim", 0.0))) % 2
+					ci.draw_texture_rect_region(ctex, Rect2(nc.x - float(cm.cx) * ck, nc.y + 12.0 - float(cm.by) * ck, cfw * ck, cfh * ck), Rect2(fr2 * cfw, 0, cfw, cfh))
 				else:
 					ci.draw_circle(nc, 9.0, Color(1.0, 0.6, 0.1))
 			"couple":
 				# 一人一道：并排走，各占一条跑道
 				var ca := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 				var cb := track_pos(S0 + float(n.s), lane_offs[int(n.lane) + 1])
-				ci.draw_circle(ca, 8.0, Color(1.0, 0.5, 0.7))
-				ci.draw_circle(cb, 8.0, Color(0.9, 0.4, 0.6))
-				if n.kiss:
-					ci.draw_circle((ca + cb) / 2.0 + Vector2(0, -10), 4.0, Color(1, 0.2, 0.4))
-			"sports": ci.draw_circle(nc, 11.0, Color(0.8, 0.1, 0.1))
-			"shouter": ci.draw_circle(nc, 10.0, Color(0.9, 0.3, 0.2))
+				var cdir := npc_dir(n)
+				draw_npc(ci, ca, "couple_a", cdir, float(n.get("anim", 0.0)))
+				draw_npc(ci, cb, "couple_b", cdir, float(n.get("anim", 0.0)) + 2.0)
+				if n.kiss and heart_tex:
+					var hm := (ca + cb) / 2.0
+					if not couple_near().is_empty() and float(n.s) == float(couple_near().get("s", -1.0)):
+						var bp2 := hm + Vector2(-56, -112)
+						ci.draw_rect(Rect2(bp2, Vector2(112, 24)), Color(1, 1, 1, 0.92))
+						ci.draw_string(ThemeDB.fallback_font, bp2 + Vector2(8, 17), "按 E 介入亲嘴！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.3))
+					var bob := sin(float(n.get("anim", 0.0)) * 2.0) * 2.0
+					var hw := 26.0
+					var hh := hw * heart_tex.get_height() / heart_tex.get_width()
+					ci.draw_texture_rect(heart_tex, Rect2(hm.x - hw / 2.0, hm.y - 81.0 + bob, hw, hh), false)
+			"sports": draw_npc(ci, nc, "sports", npc_dir(n), float(n.get("anim", 0.0)))
+			"shouter":
+				draw_npc(ci, nc, "shouter", npc_dir(n), 0.0)
+				var ps_sh := player_s()
+				if ps_sh > sports_zone_s - 70.0 and ps_sh < sports_zone_s + ZONE_LEN:
+					var bp := nc + Vector2(-52, -86)
+					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
+					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
 				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
-				ci.draw_circle(nc, 9.0, Color(0.45, 0.65, 0.25))
+				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
 		if not point_done[i]:
 			var mp := track_pos(S0 + POINTS[i], lane_offs[1])
-			ci.draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
-			ci.draw_string(ThemeDB.fallback_font, mp + Vector2(-8, -14), "卡", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+			if flag_tex:
+				var fwf: float = flag_tex.get_width() / 4.0
+				var fhf: float = flag_tex.get_height()
+				var fh := 56.0
+				var fww := fwf / fhf * fh
+				var frf := int(Time.get_ticks_msec() * 0.006) % 4
+				ci.draw_texture_rect_region(flag_tex, Rect2(mp.x - fww * 0.184, mp.y + 6.0 - fh, fww, fh), Rect2(frf * fwf, 0, fwf, fhf))
+			else:
+				ci.draw_circle(mp, 9.0, Color(1, 0.85, 0.2, 0.9))
 	for i in 3:
 		var dc := Vector2(1180 + i * 26, 70)
 		ci.draw_circle(dc, 10.0, Color(0.8, 0.2, 0.2) if i < dango else Color(0.3, 0.3, 0.3, 0.6))
@@ -1513,9 +1713,21 @@ func _on_fx_draw() -> void:
 	var c := track_pos(S0 + dist, lane_off(lane_f))
 	if stinky:
 		ci.draw_circle(c, 20.0, Color(0.5, 0.8, 0.3, 0.25))
-	if bike_on:
-		ci.draw_circle(c, 12.0, Color(0.4, 0.7, 1.0))
-		ci.draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
+	if bike_on and bike_sheets.size() == 4:
+		# 主角骑车四方向两帧：车轮底对齐跑道，尺寸与骑车NPC一致
+		var bdir := player_dir()
+		var btex: Texture2D = bike_sheets.get(bdir, bike_sheets["down"])
+		var bm: Dictionary = bike_meta.get(bdir, {"k": 2.0, "cx": 8.0, "by": 36.0})
+		var bk: float = bm.k
+		var bfw := btex.get_width() / 2.0
+		var bfh := btex.get_height()
+		var bfr := int(char_anim_t) % 2
+		var btint := Color(0.72, 1.12, 0.72) if stinky else Color.WHITE
+		# 侧视图原生朝左：右行时水平翻转
+		var bflip := -1.0 if bdir == "right" else 1.0
+		ci.draw_set_transform(c, 0.0, Vector2(bflip, 1.0))
+		ci.draw_texture_rect_region(btex, Rect2(-float(bm.cx) * bk, 12.0 - float(bm.by) * bk, bfw * bk, bfh * bk), Rect2(bfr * bfw, 0, bfw, bfh), btint)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	elif char_tex:
 		# 四方向精灵图：down正面 / up背面 / left左侧 / right右侧，按移动方向切换
 		var sheet: Texture2D = char_sheets.get(player_dir(), char_sheets["down"])
@@ -1524,17 +1736,46 @@ func _on_fx_draw() -> void:
 		var fh := sheet.get_height()
 		var k := 64.0 / fh   # 人物净高统一64px，脚底对齐跑道
 		var dw := fw * k
-		ci.draw_texture_rect_region(sheet, Rect2(c.x - dw / 2.0, c.y + 12.0 - 64.0, dw, 64.0), Rect2(fr * fw, 0, fw, fh))
+		var tint := Color(0.72, 1.12, 0.72) if stinky else Color.WHITE  # 没洗澡：皮肤泛绿
+		ci.draw_texture_rect_region(sheet, Rect2(c.x - dw / 2.0, c.y + 12.0 - 64.0, dw, 64.0), Rect2(fr * fw, 0, fw, fh), tint)
 	else:
 		ci.draw_circle(c, 12.0, Color(0.95, 0.85, 0.3))
 	if object_left > 0.0:
-		ci.draw_circle(c + Vector2(18, 0), 10.0, Color(1.0, 0.6, 0.8))
+		draw_npc(ci, c + Vector2(20, 0), "couple_b", player_dir(), char_anim_t)
 # ---------- 事件层 ----------
 func player_dir() -> String:
 	var a := track_pos(S0 + dist + 2.0, lane_off(lane_f)) - track_pos(S0 + dist - 2.0, lane_off(lane_f))
 	if absf(a.x) > absf(a.y):
 		return "right" if a.x > 0 else "left"
 	return "down" if a.y > 0 else "up"
+
+func npc_dir(n: Dictionary) -> String:
+	var off: float = lane_offs[int(n.lane)]
+	var t := track_pos(S0 + float(n.s) + 2.0, off) - track_pos(S0 + float(n.s) - 2.0, off)
+	if absf(t.x) >= absf(t.y):
+		return "right" if t.x > 0 else "left"
+	return "down" if t.y > 0 else "up"
+
+func load_npc_set(type: String, prefix: String) -> void:
+	var d := {}
+	d["down"] = load("res://assets/art/char/" + prefix + "_front.png")
+	d["up"] = load("res://assets/art/char/" + prefix + "_back.png")
+	d["left"] = load("res://assets/art/char/" + prefix + "_left.png")
+	d["right"] = load("res://assets/art/char/" + prefix + "_right.png")
+	npc_sheets[type] = d
+	# 帧内人物水平中心；脚底统一 y=32
+	npc_meta[type] = {"down": 16.0, "up": 16.0, "left": 16.75, "right": 15.25}
+
+func draw_npc(ci: CanvasItem, at: Vector2, type: String, dir: String, anim: float) -> void:
+	if not npc_sheets.has(type):
+		ci.draw_circle(at, 9.0, Color(0.6, 0.6, 0.6))
+		return
+	var tex: Texture2D = npc_sheets[type].get(dir, npc_sheets[type]["down"])
+	var cx: float = npc_meta[type].get(dir, 16.0)
+	var k := 64.0 / 30.0   # 与主角/女孩同一像素比例
+	var fr := int(anim) % 4
+	var dw := 32.0 * k
+	ci.draw_texture_rect_region(tex, Rect2(at.x - cx * k, at.y + 12.0 - 32.0 * k, dw, dw), Rect2((fr % 2) * 32, (fr / 2) * 32, 32, 32))
 
 func player_s() -> float:
 	return fposmod(dist, LAP_M)
@@ -1550,11 +1791,11 @@ func spawn_npcs() -> void:
 		tier = 2
 	# 走路NPC全图只允许一个
 	npcs.append({"type": "walker", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 1.5, "dodged": false, "hit_cd": 0.0, "anim": 0.0})
-	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0})
+	npcs.append({"type": "jogger", "s": randf() * LAP_M, "lane": randi() % 3, "speed": 6.0, "hit_cd": 0.0, "dodged": false})
 	npcs.append({"type": "cyclist", "s": fposmod(player_s() - 60.0, LAP_M), "lane": randi() % 3, "speed": 22.0, "passed": false})
 	if tier >= 2:
 		var cl := randi() % 2
-		npcs.append({"type": "couple", "s": randf() * LAP_M, "lane": cl, "speed": 1.2, "kiss": randf() < 0.3, "dodged": false, "intervened": false})
+		npcs.append({"type": "couple", "s": randf() * LAP_M, "lane": cl, "speed": 1.2, "kiss": true, "dodged": false, "intervened": false})  # 12/12：亲嘴保底出现，保证爱心与介入成就玩得到
 	if tier >= 3:
 		npcs.append({"type": "sports", "s": sports_zone_s + 30.0, "lane": 0, "speed": 0.0})
 		npcs.append({"type": "shouter", "s": sports_zone_s - 40.0, "lane": 0, "speed": 0.0})
@@ -1585,6 +1826,12 @@ func aura_factor() -> float:
 				return AURA_MULT
 	return 1.0
 
+func npc_lanes(n: Dictionary) -> Array:
+	var ls := [int(n.lane)]
+	if n.type == "couple":
+		ls.append(int(n.lane) + 1)
+	return ls
+
 func update_npcs(delta: float) -> void:
 	var ps := player_s()
 	if event_window > 0.0:
@@ -1592,11 +1839,49 @@ func update_npcs(delta: float) -> void:
 		if event_window <= 0.0:
 			event_cyclist = {}
 	for n in npcs:
-		n.s = fposmod(float(n.s) + float(n.speed) * delta, LAP_M)
+		# NPC 之间也会躲/超：同车道前方近距有更慢者→变道超车，无空道→跟速不穿透
+		var eff := float(n.speed)
+		if n.type in ["walker", "jogger", "cyclist", "stinky"]:
+			var ahead_npc := {}
+			var ahead_gap := 999.0
+			for m in npcs:
+				if m == n or not npc_lanes(m).has(int(n.lane)):
+					continue
+				var g := fposmod(float(m.s) - float(n.s), LAP_M)
+				if g > 0.0 and g < 12.0 and g < ahead_gap:
+					ahead_gap = g
+					ahead_npc = m
+			if not ahead_npc.is_empty() and float(n.speed) > float(ahead_npc.speed):
+				var changed := false
+				for dl: int in [-1, 1]:
+					var nl: int = int(n.lane) + dl
+					if nl < 0 or nl > 2:
+						continue
+					var free := true
+					for m in npcs:
+						if m == n or not npc_lanes(m).has(nl):
+							continue
+						var g2 := fposmod(float(m.s) - float(n.s), LAP_M)
+						if minf(g2, LAP_M - g2) < 14.0:
+							free = false
+							break
+					if free:
+						n.lane = nl
+						changed = true
+						break
+				if not changed:
+					eff = float(ahead_npc.speed)
+		n.s = fposmod(float(n.s) + eff * delta, LAP_M)
 		if n.type == "cyclist":
 			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
 		if n.type == "walker":
 			n.anim = float(n.get("anim", 0.0)) + delta * 6.0
+		if n.type == "jogger":
+			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
+		if n.type == "sports":
+			n.anim = float(n.get("anim", 0.0)) + delta * 8.0
+		if n.type in ["couple", "stinky"]:
+			n.anim = float(n.get("anim", 0.0)) + delta * 5.0
 		if n.has("hit_cd") and float(n.hit_cd) > 0.0:
 			n.hit_cd = float(n.hit_cd) - delta
 		var gap_ahead := fposmod(float(n.s) - ps, LAP_M)
@@ -1610,7 +1895,7 @@ func update_npcs(delta: float) -> void:
 						n.lane = alt
 						n.dodged = true
 						say("臭臭生效：情侣整体换边躲你。")
-			elif int(n.lane) == lane:
+			elif n.type in ["walker", "jogger"] and int(n.lane) == lane:
 				n.lane = clampi(int(n.lane) + (1 if int(n.lane) < 2 else -1), 0, 2)
 				n.dodged = true
 				say("臭臭生效：对方主动变道躲你。")
@@ -1646,6 +1931,17 @@ func hit(reason: String, stam: float) -> void:
 		fail_reason = "瘫倒"
 		pending_mile_gold = 0.0
 
+func couple_near() -> Dictionary:
+	var ps := player_s()
+	for n in npcs:
+		if n.type == "couple" and bool(n.kiss) and not bool(n.intervened):
+			var gap := fposmod(float(n.s) - ps, LAP_M)
+			var dg := minf(gap, LAP_M - gap)
+			var adjacent := lane == int(n.lane) - 1 or lane == int(n.lane) + 2
+			if dg < 12.0 and adjacent:
+				return n
+	return {}
+
 func do_e() -> void:
 	if event_window > 0.0 and not event_cyclist.is_empty():
 		npcs.erase(event_cyclist)
@@ -1653,6 +1949,9 @@ func do_e() -> void:
 		event_window = 0.0
 		security_summons += 1
 		security_total += 1
+		ui.cutscene.texture = cutscene_tex
+		ui.cutscene_cap.text = "保安拦车成功！骑车妹：我车呢？保安：学分自己跑。"
+		cutscene_t = 3.0
 		if security_total >= 10 and not achievements.has("保安老熟人"):
 			achievements.append("保安老熟人")
 		stamina = clampf(stamina + 15.0, 0.0, stamina_cap)
@@ -1669,6 +1968,12 @@ func do_e() -> void:
 			var adjacent := lane == int(n.lane) - 1 or lane == int(n.lane) + 2
 			if dg < 12.0 and adjacent:
 				n.intervened = true
+				ui.cutscene.texture = cutscene_tex_couple
+				if bool(n.kiss):
+					ui.cutscene_cap.text = "介入成功！成就「燃冬主人公」到账，情侣：你谁啊？"
+				else:
+					ui.cutscene_cap.text = "情侣齐刷刷瞪了你一眼，你假装看风景。"
+				cutscene_t = 3.0
 				if bool(n.kiss):
 					if not achievements.has("燃冬主人公"):
 						achievements.append("燃冬主人公")

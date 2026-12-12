@@ -49,6 +49,15 @@ func _initialize() -> void:
 	for i in 84:
 		s.simulate(1.0)
 	check(s.finished, "84秒跑完1000m完赛")
+	# 自行车恒快于跑/冲刺（含buff）
+	s.speed_mult = 1.5
+	s.sprint = true
+	var sp_sprint: float = s.speed_now()
+	s.bike_on = true
+	check(s.speed_now() > sp_sprint, "满buff下自行车仍快于冲刺")
+	s.bike_on = false
+	s.sprint = false
+	check(s.speed_now() < 20.0 * 1.5, "跑速低于自行车速")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)

@@ -16,7 +16,7 @@ func _initialize() -> void:
 	for q in s.bank:
 		if q.type == "effect":
 			eff_count += 1
-	check(eff_count == 5, "效果题 5 道")
+	check(eff_count == 7, "效果题 7 道")
 	var missing := 0
 	for q in s.bank:
 		if q.type == "normal":
