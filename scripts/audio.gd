@@ -8,7 +8,9 @@ var bgm_title: AudioStream = null
 var bgm_run: AudioStream = null
 
 func _ready() -> void:
-	streams["ding"] = tone(880.0, 0.12, 0.5)
+	# 打卡成功音：用户提供视频原声（1.56s），替代刺耳合成叮
+	var ck = load("res://assets/audio/sfx_checkin.wav")
+	streams["ding"] = ck if ck else tone(880.0, 0.12, 0.5)
 	streams["buzz"] = tone(160.0, 0.25, 0.5)
 	streams["coin"] = tone(1320.0, 0.08, 0.4)
 	streams["fanfare"] = melody([523, 659, 784, 1046], 0.12)
