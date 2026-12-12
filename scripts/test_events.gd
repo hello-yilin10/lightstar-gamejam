@@ -114,6 +114,7 @@ func _initialize() -> void:
 	s.npcs = []
 	var slow: Dictionary = s.debug_spawn("walker", 100.0, 1)
 	var fast: Dictionary = s.debug_spawn("jogger", 95.0, 1)
+	fast.speed = 6.0
 	for i in 30:
 		s.update_npcs(0.1)
 	var gap := fposmod(float(slow.s) - float(fast.s), 400.0)
@@ -145,6 +146,7 @@ func _initialize() -> void:
 	s.npcs = []
 	s.lane = 1
 	var cyc2: Dictionary = s.debug_spawn("cyclist", fposmod(s.player_s() - 6.0, 400.0), 1)
+	cyc2.speed = 22.0
 	for i in 20:
 		s.update_npcs(0.1)
 	var gb2 := fposmod(s.player_s() - float(cyc2.s), 400.0)
