@@ -12,12 +12,12 @@ func _ready() -> void:
 	var ck = load("res://assets/audio/sfx_checkin.wav")
 	streams["ding"] = ck if ck else tone(880.0, 0.12, 0.5)
 	streams["buzz"] = tone(160.0, 0.25, 0.5)
-	streams["coin"] = tone(1320.0, 0.08, 0.4)
-	streams["fanfare"] = melody([523, 659, 784, 1046], 0.12)
+	streams["coin"] = tone(880.0, 0.08, 0.4)
+	streams["fanfare"] = melody([392, 494, 587, 784], 0.12)
 	streams["sad"] = melody([392, 330, 262], 0.18)
 	streams["thud"] = noise(0.15, 0.6)
 	streams["purr"] = noise(0.6, 0.25)
-	streams["whistle"] = melody([1500, 1100], 0.09)  # 柔和双音哨，替代刺耳2000Hz长滴
+	streams["whistle"] = melody([1000, 750], 0.09)  # 柔和双音哨
 	streams["alarm"] = tone(520.0, 0.12, 0.25)  # 慢速警告柔化
 	streams["bgm"] = melody([392, 440, 494, 440, 392, 330, 392, 440], 0.25)
 	streams["bgm"].loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -30,6 +30,11 @@ func _ready() -> void:
 	if rs:
 		rs.loop = true
 		bgm_run = rs
+	# 响度统一：所有SFX峰值归一到0.5；高音/噪声类先低通柔化
+	for sn in ["ding", "buzz", "coin", "fanfare", "sad", "thud", "purr", "whistle", "alarm"]:
+		if sn in ["ding", "coin", "fanfare", "whistle", "thud", "purr"]:
+			soft(streams[sn], 0.35)
+		norm_peak(streams[sn], 0.5)
 	bgm = AudioStreamPlayer.new()
 	bgm.stream = streams["bgm"]
 	bgm.volume_db = -14.0
@@ -90,6 +95,29 @@ func noise(dur: float, vol: float) -> AudioStreamWAV:
 	w.mix_rate = rate
 	w.data = data
 	return w
+
+func norm_peak(s: AudioStreamWAV, target: float) -> void:
+	var d := s.data
+	var n := d.size() / 2
+	var peak := 0
+	for i in n:
+		peak = maxi(peak, absi(d.decode_s16(i * 2)))
+	if peak == 0:
+		return
+	var k := target * 32767.0 / peak
+	for i in n:
+		d.encode_s16(i * 2, int(d.decode_s16(i * 2) * k))
+	s.data = d
+
+func soft(s: AudioStreamWAV, alpha: float) -> void:
+	# 一阶低通：磨掉高频毛刺，听感更柔
+	var d := s.data
+	var n := d.size() / 2
+	var prev := 0.0
+	for i in n:
+		prev += alpha * (d.decode_s16(i * 2) - prev)
+		d.encode_s16(i * 2, int(prev))
+	s.data = d
 
 func play(n: String) -> void:
 	if muted or not streams.has(n):
