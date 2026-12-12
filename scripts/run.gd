@@ -932,10 +932,14 @@ func simulate(delta: float) -> void:
 	var idx := 2 if (sprint and stamina > 0.0) else mode
 	char_anim_t += delta * CHAR_FPS[idx]
 	var rate: float = STAM[idx]
+	var aura := aura_factor()
 	if object_left > 0.0 or bike_on:
 		rate = 0.0
+	elif aura > 1.0:
+		# 臭圈内：跑步耗精×1.8；走路再生转为掉精×1.8
+		rate = (rate if rate < 0.0 else -1.0) * drain_mult * aura
 	elif rate < 0.0:
-		rate *= drain_mult * aura_factor()
+		rate *= drain_mult
 	stamina = clampf(stamina + rate * delta, 0.0, stamina_cap)
 	if stamina <= 0.0:
 		failed = true; fail_reason = "瘫倒"; pending_mile_gold = 0.0; return
@@ -1528,7 +1532,7 @@ func _refresh_hud() -> void:
 	hud_time.text = "用时 " + game_time_str() + "　要求 2'11\"~10'00\""
 	hud_dist.text = "进度 %.0f / %.0f m（%.2f 圈）" % [dist, run_target_m, dist / LAP_M]
 	hud_stam.text = "精力 %.0f / %.0f" % [stamina, stamina_cap]
-	hud_stam.add_theme_color_override("font_color", Color(1, 0.25, 0.25) if stamina < 20.0 else Color.WHITE)
+	hud_stam.add_theme_color_override("font_color", Color(1, 0.25, 0.25) if stamina < 20.0 else (Color(0.45, 0.8, 0.3) if aura_factor() > 1.0 else Color.WHITE))
 	hud_gold.text = "金币 %d" % gold
 	hud_semester.text = "学期剩余 " + fmt_real(SEMESTER_S - semester_elapsed)
 	var st: String = "状态：" + ("对象代跑" if object_left > 0 else ("自行车" if bike_on else ("冲刺" if sprint and stamina > 0 else ("走" if mode == 0 else "跑")))) + "　道：" + ["内", "中", "外"][lane] + "　串：%d/3" % dango
@@ -1628,6 +1632,12 @@ func _on_fx_draw() -> void:
 		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.55), 2.0)
 		var zl := track_pos(S0 + sports_zone_s, lane_offs[0]) + Vector2(-14, -26)
 		ci.draw_string(ThemeDB.fallback_font, zl, "训练区", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.85))
+	# 臭臭绿圈预pass：先画圈再画人，圈在人物图层下
+	for n in npcs:
+		if n.type == "stinky":
+			var sc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
+			ci.draw_circle(sc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.10))
+			ci.draw_circle(sc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.55), false, 2.0)
 	for n in npcs:
 		var nc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 		match n.type:
@@ -1688,7 +1698,6 @@ func _on_fx_draw() -> void:
 					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
 					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
-				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
 				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
 		if not point_done[i]:
@@ -1871,6 +1880,29 @@ func update_npcs(delta: float) -> void:
 						break
 				if not changed:
 					eff = float(ahead_npc.speed)
+		# 从后方接近主角的更快NPC：变道超主角，无空道则跟速不撞
+		if n.type in ["cyclist", "jogger"] and float(n.speed) > speed_now():
+			var gb := fposmod(ps - float(n.s), LAP_M)
+			if gb > 0.0 and gb < 10.0 and npc_lanes(n).has(lane):
+				var changed2 := false
+				for dl2: int in [-1, 1]:
+					var nl2: int = int(n.lane) + dl2
+					if nl2 < 0 or nl2 > 2 or nl2 == lane:
+						continue
+					var free2 := true
+					for m in npcs:
+						if m == n or not npc_lanes(m).has(nl2):
+							continue
+						var g3 := fposmod(float(m.s) - float(n.s), LAP_M)
+						if minf(g3, LAP_M - g3) < 14.0:
+							free2 = false
+							break
+					if free2:
+						n.lane = nl2
+						changed2 = true
+						break
+				if not changed2:
+					eff = speed_now()
 		n.s = fposmod(float(n.s) + eff * delta, LAP_M)
 		if n.type == "cyclist":
 			n.anim = float(n.get("anim", 0.0)) + delta * 10.0

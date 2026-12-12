@@ -114,6 +114,7 @@ func _initialize() -> void:
 	s.npcs = []
 	var slow: Dictionary = s.debug_spawn("walker", 100.0, 1)
 	var fast: Dictionary = s.debug_spawn("jogger", 95.0, 1)
+	fast.speed = 6.0
 	for i in 30:
 		s.update_npcs(0.1)
 	var gap := fposmod(float(slow.s) - float(fast.s), 400.0)
@@ -130,6 +131,26 @@ func _initialize() -> void:
 		if absf(pk / 32767.0 - 0.5) > 0.05:
 			loud_ok = false
 	check(loud_ok, "SFX响度统一峰值0.5")
+	# 臭臭光环范围：±12m且邻道内×1.8，超出×1.0
+	s.npcs = []
+	s.stinky = false
+	var stk: Dictionary = s.debug_spawn("stinky", fposmod(s.player_s() + 8.0, 400.0), s.lane)
+	check(s.aura_factor() > 1.0, "光环内耗精×1.8")
+	stk.s = fposmod(s.player_s() + 20.0, 400.0)
+	check(s.aura_factor() == 1.0, "超出12m无光环")
+	stk.s = fposmod(s.player_s() + 8.0, 400.0)
+	s.lane = 0
+	stk.lane = 2
+	check(s.aura_factor() == 1.0, "隔两道无光环")
+	# 后方快车躲主角：变道或跟速
+	s.npcs = []
+	s.lane = 1
+	var cyc2: Dictionary = s.debug_spawn("cyclist", fposmod(s.player_s() - 6.0, 400.0), 1)
+	cyc2.speed = 22.0
+	for i in 20:
+		s.update_npcs(0.1)
+	var gb2 := fposmod(s.player_s() - float(cyc2.s), 400.0)
+	check(int(cyc2.lane) != 1 or gb2 >= 4.0, "后方骑车NPC变道躲主角或保持车距")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)
