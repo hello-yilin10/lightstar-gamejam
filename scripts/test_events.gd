@@ -141,6 +141,14 @@ func _initialize() -> void:
 	s.lane = 0
 	stk.lane = 2
 	check(s.aura_factor() == 1.0, "隔两道无光环")
+	# 后方快车躲主角：变道或跟速
+	s.npcs = []
+	s.lane = 1
+	var cyc2: Dictionary = s.debug_spawn("cyclist", fposmod(s.player_s() - 6.0, 400.0), 1)
+	for i in 20:
+		s.update_npcs(0.1)
+	var gb2 := fposmod(s.player_s() - float(cyc2.s), 400.0)
+	check(int(cyc2.lane) != 1 or gb2 >= 4.0, "后方骑车NPC变道躲主角或保持车距")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)

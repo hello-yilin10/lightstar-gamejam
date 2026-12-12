@@ -1688,15 +1688,9 @@ func _on_fx_draw() -> void:
 					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
 					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
-				# 臭味影响范围可视化：沿道±12m、跨三道的半透明绿带（与aura_factor同范围）
-				var ap := PackedVector2Array()
-				var as0 := float(n.s) - 12.0
-				while as0 <= float(n.s) + 12.0:
-					ap.append(track_pos(S0 + as0, lane_offs[int(n.lane)]))
-					as0 += 3.0
-				ci.draw_polyline(ap, Color(0.5, 0.8, 0.3, 0.14), LANE_W * PX * 3.0)
-				ci.draw_polyline(ap, Color(0.5, 0.8, 0.3, 0.35), 2.0)
-				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
+				# 臭味覆盖范围：绿色圆圈（半径=12m判定范围）
+				ci.draw_circle(nc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.10))
+				ci.draw_circle(nc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.55), false, 2.0)
 				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
 		if not point_done[i]:
@@ -1879,6 +1873,29 @@ func update_npcs(delta: float) -> void:
 						break
 				if not changed:
 					eff = float(ahead_npc.speed)
+		# 从后方接近主角的更快NPC：变道超主角，无空道则跟速不撞
+		if n.type in ["cyclist", "jogger"] and float(n.speed) > speed_now():
+			var gb := fposmod(ps - float(n.s), LAP_M)
+			if gb > 0.0 and gb < 10.0 and npc_lanes(n).has(lane):
+				var changed2 := false
+				for dl2: int in [-1, 1]:
+					var nl2: int = int(n.lane) + dl2
+					if nl2 < 0 or nl2 > 2 or nl2 == lane:
+						continue
+					var free2 := true
+					for m in npcs:
+						if m == n or not npc_lanes(m).has(nl2):
+							continue
+						var g3 := fposmod(float(m.s) - float(n.s), LAP_M)
+						if minf(g3, LAP_M - g3) < 14.0:
+							free2 = false
+							break
+					if free2:
+						n.lane = nl2
+						changed2 = true
+						break
+				if not changed2:
+					eff = speed_now()
 		n.s = fposmod(float(n.s) + eff * delta, LAP_M)
 		if n.type == "cyclist":
 			n.anim = float(n.get("anim", 0.0)) + delta * 10.0
