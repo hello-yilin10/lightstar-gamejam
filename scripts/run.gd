@@ -340,14 +340,14 @@ func build_ui() -> void:
 	ui.cutscene_cap.add_theme_color_override("font_color", UI_INK)
 	ui.cutscene_cap.visible = false
 	csl.add_child(ui.cutscene_cap)
-	$Quiz/Panel.theme = ui_theme
 	ui_theme = Theme.new()
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
 	ui_theme.default_font = pixel_font()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.11, 0.12, 0.15, 1.0)
 	ui_theme.set_stylebox("panel", "Panel", sb)
+	$Quiz/Panel.theme = ui_theme
+	apply_pixel($HUD)
+	apply_pixel($Quiz)
 	# 标题页：像素拼搭背景 + 三段艺术字（title_bg 绘制）
 	var tp := mk_page("title")
 	var tbg := Node2D.new()
@@ -487,9 +487,7 @@ func mk_label(parent: Node, text: String, fr: Rect2, fsize: int, col: Color = Co
 	l.anchor_bottom = fr.size.y
 	l.add_theme_font_size_override("font_size", fsize)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
-	l.add_theme_font_override("font", f)
+	l.add_theme_font_override("font", pixel_font())
 	l.add_theme_color_override("font_color", col)
 	parent.add_child(l)
 	return l
@@ -501,9 +499,7 @@ func mk_button(parent: Node, text: String, fr: Rect2, cb: Callable) -> Button:
 	b.anchor_top = fr.position.y
 	b.anchor_right = fr.size.x
 	b.anchor_bottom = fr.size.y
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Microsoft YaHei", "SimHei", "Sans-serif"])
-	b.add_theme_font_override("font", f)
+	b.add_theme_font_override("font", pixel_font())
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(cb)
 	parent.add_child(b)
@@ -1631,7 +1627,7 @@ func _on_fx_draw() -> void:
 		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.28), LANE_W * PX * 0.9)
 		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.55), 2.0)
 		var zl := track_pos(S0 + sports_zone_s, lane_offs[0]) + Vector2(-14, -26)
-		ci.draw_string(ThemeDB.fallback_font, zl, "训练区", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.85))
+		ci.draw_string(pixel_font(), zl, "训练区", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.85))
 	# 臭臭绿圈预pass：先画圈再画人，圈在人物图层下
 	for n in npcs:
 		if n.type == "stinky":
@@ -1684,7 +1680,7 @@ func _on_fx_draw() -> void:
 					if not couple_near().is_empty() and float(n.s) == float(couple_near().get("s", -1.0)):
 						var bp2 := hm + Vector2(-56, -112)
 						ci.draw_rect(Rect2(bp2, Vector2(112, 24)), Color(1, 1, 1, 0.92))
-						ci.draw_string(ThemeDB.fallback_font, bp2 + Vector2(8, 17), "按 E 介入亲嘴！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.3))
+						ci.draw_string(pixel_font(), bp2 + Vector2(8, 17), "按 E 介入亲嘴！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.3))
 					var bob := sin(float(n.get("anim", 0.0)) * 2.0) * 2.0
 					var hw := 26.0
 					var hh := hw * heart_tex.get_height() / heart_tex.get_width()
@@ -1696,7 +1692,7 @@ func _on_fx_draw() -> void:
 				if ps_sh > sports_zone_s - 70.0 and ps_sh < sports_zone_s + ZONE_LEN:
 					var bp := nc + Vector2(-52, -86)
 					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
-					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
+					ci.draw_string(pixel_font(), bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
 				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
