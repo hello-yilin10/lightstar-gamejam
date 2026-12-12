@@ -130,6 +130,16 @@ func _initialize() -> void:
 		if absf(pk / 32767.0 - 0.5) > 0.05:
 			loud_ok = false
 	check(loud_ok, "SFX响度统一峰值0.5")
+	# 臭臭光环范围：±12m且邻道内×1.8，超出×1.0
+	s.npcs = []
+	s.stinky = false
+	var stk: Dictionary = s.debug_spawn("stinky", fposmod(s.player_s() + 8.0, 400.0), s.lane)
+	check(s.aura_factor() > 1.0, "光环内耗精×1.8")
+	stk.s = fposmod(s.player_s() + 20.0, 400.0)
+	check(s.aura_factor() == 1.0, "超出12m无光环")
+	stk.s = fposmod(s.player_s() + 8.0, 400.0)
+	stk.lane = (s.lane + 2) % 3
+	check(s.aura_factor() == 1.0, "隔两道无光环")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
 	quit(0 if failures == 0 else 1)

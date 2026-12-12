@@ -1528,7 +1528,7 @@ func _refresh_hud() -> void:
 	hud_time.text = "用时 " + game_time_str() + "　要求 2'11\"~10'00\""
 	hud_dist.text = "进度 %.0f / %.0f m（%.2f 圈）" % [dist, run_target_m, dist / LAP_M]
 	hud_stam.text = "精力 %.0f / %.0f" % [stamina, stamina_cap]
-	hud_stam.add_theme_color_override("font_color", Color(1, 0.25, 0.25) if stamina < 20.0 else Color.WHITE)
+	hud_stam.add_theme_color_override("font_color", Color(1, 0.25, 0.25) if stamina < 20.0 else (Color(0.45, 0.8, 0.3) if aura_factor() > 1.0 else Color.WHITE))
 	hud_gold.text = "金币 %d" % gold
 	hud_semester.text = "学期剩余 " + fmt_real(SEMESTER_S - semester_elapsed)
 	var st: String = "状态：" + ("对象代跑" if object_left > 0 else ("自行车" if bike_on else ("冲刺" if sprint and stamina > 0 else ("走" if mode == 0 else "跑")))) + "　道：" + ["内", "中", "外"][lane] + "　串：%d/3" % dango
@@ -1688,6 +1688,14 @@ func _on_fx_draw() -> void:
 					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
 					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
+				# 臭味影响范围可视化：沿道±12m、跨三道的半透明绿带（与aura_factor同范围）
+				var ap := PackedVector2Array()
+				var as0 := float(n.s) - 12.0
+				while as0 <= float(n.s) + 12.0:
+					ap.append(track_pos(S0 + as0, lane_offs[int(n.lane)]))
+					as0 += 3.0
+				ci.draw_polyline(ap, Color(0.5, 0.8, 0.3, 0.14), LANE_W * PX * 3.0)
+				ci.draw_polyline(ap, Color(0.5, 0.8, 0.3, 0.35), 2.0)
 				ci.draw_circle(nc, 16.0, Color(0.5, 0.8, 0.3, 0.25))
 				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
