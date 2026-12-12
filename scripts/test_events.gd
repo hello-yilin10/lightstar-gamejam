@@ -138,7 +138,8 @@ func _initialize() -> void:
 	stk.s = fposmod(s.player_s() + 20.0, 400.0)
 	check(s.aura_factor() == 1.0, "超出12m无光环")
 	stk.s = fposmod(s.player_s() + 8.0, 400.0)
-	stk.lane = (s.lane + 2) % 3
+	s.lane = 0
+	stk.lane = 2
 	check(s.aura_factor() == 1.0, "隔两道无光环")
 	if failures == 0: print("ALL TESTS PASSED")
 	else: print("TESTS FAILED: ", failures)
