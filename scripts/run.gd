@@ -234,6 +234,8 @@ func _ready() -> void:
 		run_index = 9
 	if ua.has("autotier19"):
 		run_index = 18
+	if ua.has("autoquizoff"):
+		checkpoints_enabled = false
 	if ua.has("autostart"):
 		start_run()
 	if ua.has("autokiss"):
