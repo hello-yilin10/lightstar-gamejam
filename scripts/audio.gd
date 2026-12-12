@@ -17,8 +17,8 @@ func _ready() -> void:
 	streams["sad"] = melody([392, 330, 262], 0.18)
 	streams["thud"] = noise(0.15, 0.6)
 	streams["purr"] = noise(0.6, 0.25)
-	streams["whistle"] = tone(2000.0, 0.3, 0.35)
-	streams["alarm"] = tone(600.0, 0.15, 0.4)
+	streams["whistle"] = melody([1500, 1100], 0.09)  # 柔和双音哨，替代刺耳2000Hz长滴
+	streams["alarm"] = tone(520.0, 0.12, 0.25)  # 慢速警告柔化
 	streams["bgm"] = melody([392, 440, 494, 440, 392, 330, 392, 440], 0.25)
 	streams["bgm"].loop_mode = AudioStreamWAV.LOOP_FORWARD
 	streams["bgm"].loop_end = streams["bgm"].data.size() / 2
