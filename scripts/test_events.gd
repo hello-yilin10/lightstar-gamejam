@@ -96,8 +96,9 @@ func _initialize() -> void:
 	s.do_e()
 	check(s.achievements.has("燃冬主人公"), "介入亲嘴得燃冬主人公")
 	check(s.cutscene_t > 0.0 and s.ui.cutscene.texture == s.cutscene_tex_couple, "介入触发情侣插图")
-	# 臭玩家躲行
+	# 臭玩家躲行（清空随机NPC排除干扰）
 	s.start_run()
+	s.npcs = []
 	s.stinky = true
 	var w: Dictionary = s.debug_spawn("walker", fposmod(s.player_s() + 10.0, 400.0), s.lane)
 	s.simulate(0.1)
