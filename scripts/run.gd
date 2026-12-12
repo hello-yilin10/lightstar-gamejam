@@ -240,7 +240,7 @@ func _ready() -> void:
 				n.kiss = true
 	if ua.has("autobike"):
 		var twb := create_tween()
-		twb.tween_interval(4.0)
+		twb.tween_interval(1.0)
 		twb.tween_callback(func():
 			inventory.bike = 1
 			bike_rolled = true
