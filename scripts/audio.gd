@@ -22,13 +22,15 @@ func _ready() -> void:
 	streams["bgm"] = melody([392, 440, 494, 440, 392, 330, 392, 440], 0.25)
 	streams["bgm"].loop_mode = AudioStreamWAV.LOOP_FORWARD
 	streams["bgm"].loop_end = streams["bgm"].data.size() / 2
-	var ts = load("res://assets/audio/bgm_title.mp3")
+	var ts = load("res://assets/audio/bgm_title_norm.wav")
 	if ts:
-		ts.loop = true
+		ts.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		ts.loop_end = ts.data.size() / 2
 		bgm_title = ts
-	var rs = load("res://assets/audio/bgm_run.mp3")
+	var rs = load("res://assets/audio/bgm_run_norm.wav")
 	if rs:
-		rs.loop = true
+		rs.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		rs.loop_end = rs.data.size() / 2
 		bgm_run = rs
 	# 响度统一：所有SFX峰值归一到0.5；高音/噪声类先低通柔化
 	for sn in ["ding", "buzz", "coin", "fanfare", "sad", "thud", "purr", "whistle", "alarm"]:
@@ -37,9 +39,9 @@ func _ready() -> void:
 		norm_peak(streams[sn], 0.5)
 	bgm = AudioStreamPlayer.new()
 	bgm.stream = streams["bgm"]
-	bgm.volume_db = -14.0
+	bgm.volume_db = -4.0
 	add_child(bgm)
-	bgm.play()
+	# 不在_ready里play：避免开局合成垫乐 blip 杂音；由 set_bgm_for 统一首播
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
