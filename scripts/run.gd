@@ -81,6 +81,7 @@ var flag_tex: Texture2D
 var cutscene_tex: Texture2D
 var cutscene_tex_couple: Texture2D
 var cutscene_tex_player: Texture2D
+var player_bike_sheets := {}
 var cutscene_t := 0.0
 var walker_tex: Texture2D
 var walker_sheets := {}
@@ -88,6 +89,8 @@ var walker_meta := {}
 var npc_sheets := {}
 var cyc_sheets := {}
 var cyc_meta := {}
+var bike_sheets := {}
+var bike_meta := {}
 var npc_meta := {}
 var char_sheets := {}
 var char_anim_t := 0.0
@@ -184,8 +187,11 @@ func _ready() -> void:
 	cutscene_tex = load("res://assets/art/fx/cutscene_bike_caught.jpg")
 	cutscene_tex_couple = load("res://assets/art/fx/cutscene_couple_intervene.jpg")
 	cutscene_tex_player = load("res://assets/art/fx/cutscene_player_caught.jpg")
+	player_bike_sheets = {"right": load("res://assets/art/char/player_bike_side.png"), "up": load("res://assets/art/char/player_bike_back.png"), "down": load("res://assets/art/char/player_bike_front.png")}
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
+	bike_sheets = {"down": load("res://assets/art/char/player_bike_front.png"), "up": load("res://assets/art/char/player_bike_back.png"), "left": load("res://assets/art/char/player_bike_left.png"), "right": load("res://assets/art/char/player_bike_right.png")}
+	bike_meta = {"down": {"k": 1.9563, "cx": 8.0, "by": 38.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 15.0, "by": 34.0}, "right": {"k": 2.1865, "cx": 15.0, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
 	walker_sheets["down"] = walker_tex
 	walker_sheets["up"] = load("res://assets/art/char/walker_back.png")
@@ -229,6 +235,13 @@ func _ready() -> void:
 		for n in npcs:
 			if n.type == "couple":
 				n.kiss = true
+	if ua.has("autobike"):
+		var twb := create_tween()
+		twb.tween_interval(4.0)
+		twb.tween_callback(func():
+			inventory.bike = 1
+			bike_rolled = true
+			bike_on = true)
 	if ua.has("autograd"):
 		valid_count = 27
 		whole_count = 5
@@ -1014,6 +1027,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			var wm := DisplayServer.window_get_mode()
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if wm == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			return
+		if event.keycode == KEY_F5 and page == "run":
+			# 调试键：直接上车免掷骰，测试主角骑车
+			inventory.bike = 1
+			bike_rolled = true
+			bike_confiscated = false
+			bike_on = true
+			say("调试：已上车，20m/s 巡航，再按 B 下车。")
+			return
 		if event.keycode == KEY_F6 and page == "run":
 			# 调试键：发一个对象，免攒520币体验代跑
 			inventory.object = 1
@@ -1679,9 +1700,17 @@ func _on_fx_draw() -> void:
 	var c := track_pos(S0 + dist, lane_off(lane_f))
 	if stinky:
 		ci.draw_circle(c, 20.0, Color(0.5, 0.8, 0.3, 0.25))
-	if bike_on:
-		ci.draw_circle(c, 12.0, Color(0.4, 0.7, 1.0))
-		ci.draw_circle(c, 12.0, Color(0.2, 0.2, 0.2), false, 2.0)
+	if bike_on and bike_sheets.size() == 4:
+		# 主角骑车四方向两帧：车轮底对齐跑道，尺寸与骑车NPC一致
+		var bdir := player_dir()
+		var btex: Texture2D = bike_sheets.get(bdir, bike_sheets["down"])
+		var bm: Dictionary = bike_meta.get(bdir, {"k": 2.0, "cx": 8.0, "by": 36.0})
+		var bk: float = bm.k
+		var bfw := btex.get_width() / 2.0
+		var bfh := btex.get_height()
+		var bfr := int(char_anim_t) % 2
+		var btint := Color(0.72, 1.12, 0.72) if stinky else Color.WHITE
+		ci.draw_texture_rect_region(btex, Rect2(c.x - float(bm.cx) * bk, c.y + 12.0 - float(bm.by) * bk, bfw * bk, bfh * bk), Rect2(bfr * bfw, 0, bfw, bfh), btint)
 	elif char_tex:
 		# 四方向精灵图：down正面 / up背面 / left左侧 / right右侧，按移动方向切换
 		var sheet: Texture2D = char_sheets.get(player_dir(), char_sheets["down"])
