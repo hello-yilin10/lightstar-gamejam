@@ -195,7 +195,6 @@ func _ready() -> void:
 		var bt: Texture2D = bike_sheets[bdir]
 		if bt:
 			bike_meta[bdir] = {"k": 88.0 / bt.get_height(), "cx": bt.get_width() / 4.0, "by": bt.get_height()}
-	bike_meta = {"down": {"k": 1.9563, "cx": 8.0, "by": 38.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 15.0, "by": 34.0}, "right": {"k": 2.1865, "cx": 15.0, "by": 34.0}}
 	walker_tex = load("res://assets/art/char/walker_front.png")
 	walker_sheets["down"] = walker_tex
 	walker_sheets["up"] = load("res://assets/art/char/walker_back.png")
