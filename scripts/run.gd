@@ -234,6 +234,12 @@ func _ready() -> void:
 		run_index = 9
 	if ua.has("autotier19"):
 		run_index = 18
+	if ua.has("autoanswer"):
+		var twa := create_tween()
+		twa.tween_interval(9.0)
+		twa.tween_callback(func():
+			if quiz_open and quiz_phase == "question":
+				answer(current_q.correct if current_q.type == "normal" else "A"))
 	if ua.has("autoquizoff"):
 		checkpoints_enabled = false
 	if ua.has("autostart"):

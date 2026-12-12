@@ -34,9 +34,12 @@ func _ready() -> void:
 		bgm_run = rs
 	# 响度统一：所有SFX峰值归一到0.5；高音/噪声类先低通柔化
 	for sn in ["ding", "buzz", "coin", "fanfare", "sad", "thud", "purr", "whistle", "alarm"]:
+		var st: AudioStreamWAV = streams[sn]
+		if st.format != AudioStreamWAV.FORMAT_16_BITS:
+			continue  # 压缩格式不做PCM处理，避免损坏播放
 		if sn in ["ding", "coin", "fanfare", "whistle", "thud", "purr"]:
-			soft(streams[sn], 0.35)
-		norm_peak(streams[sn], 0.5)
+			soft(st, 0.35)
+		norm_peak(st, 0.5)
 	bgm = AudioStreamPlayer.new()
 	bgm.stream = streams["bgm"]
 	bgm.volume_db = -4.0
