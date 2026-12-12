@@ -6,6 +6,8 @@ var front_base := Vector2.ZERO
 var enter_t := 99.0
 var front_h := 0.0
 var front_top := 0.0
+var front_mn := Vector2.ZERO
+var front_mx := Vector2(600, 300)
 
 func _ready() -> void:
 	cover_tex = load("res://assets/art/bg/title_cover.png")
@@ -22,11 +24,22 @@ func _ready() -> void:
 		var o: Vector2 = l.global_position + Vector2(r.position * 16)
 		mn = mn.min(o)
 		mx = mx.max(o + Vector2(r.size * 16))
-	front_h = mx.y - mn.y
+	if mn.x < INF and mx.x > -INF:
+		front_mn = mn
+		front_mx = mx
+	front_h = front_mx.y - front_mn.y
+	get_viewport().size_changed.connect(layout_front)
+	layout_front()
+
+func layout_front() -> void:
 	var vp0 := get_viewport_rect().size
+	if vp0.x < 2.0 or vp0.y < 2.0:
+		return
 	front_top = (vp0.y - front_h) / 2 - 48
-	front_base = Vector2(vp0.x / 2 - (mn.x + mx.x) / 2, front_top - mn.y)
-	front.position = front_base
+	front_base = Vector2(vp0.x / 2 - (front_mn.x + front_mx.x) / 2, front_top - front_mn.y)
+	if front:
+		front.position = front_base
+	queue_redraw()
 
 func shown(l: Node) -> bool:
 	var n: Node = l
