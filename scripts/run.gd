@@ -81,7 +81,7 @@ var flag_tex: Texture2D
 var cutscene_tex: Texture2D
 var cutscene_tex_couple: Texture2D
 var cutscene_tex_player: Texture2D
-var player_bike_sheets := {}
+
 var cutscene_t := 0.0
 var walker_tex: Texture2D
 var walker_sheets := {}
@@ -187,7 +187,6 @@ func _ready() -> void:
 	cutscene_tex = load("res://assets/art/fx/cutscene_bike_caught.jpg")
 	cutscene_tex_couple = load("res://assets/art/fx/cutscene_couple_intervene.jpg")
 	cutscene_tex_player = load("res://assets/art/fx/cutscene_player_caught.jpg")
-	player_bike_sheets = {"right": load("res://assets/art/char/player_bike_side.png"), "up": load("res://assets/art/char/player_bike_back.png"), "down": load("res://assets/art/char/player_bike_front.png")}
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
 	bike_sheets = {"down": load("res://assets/art/char/player_bike_front.png"), "up": load("res://assets/art/char/player_bike_back.png"), "left": load("res://assets/art/char/player_bike_left.png"), "right": load("res://assets/art/char/player_bike_right.png")}
