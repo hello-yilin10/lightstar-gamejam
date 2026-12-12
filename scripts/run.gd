@@ -189,7 +189,9 @@ func _ready() -> void:
 	cutscene_tex_player = load("res://assets/art/fx/cutscene_player_caught.jpg")
 	# 各方向缩放/中心/脚底（自行车轮底对齐跑道）
 	cyc_meta = {"down": {"k": 2.0092, "cx": 8.0, "by": 37.0}, "up": {"k": 2.065, "cx": 8.0, "by": 36.0}, "left": {"k": 2.1865, "cx": 14.5, "by": 34.0}, "right": {"k": 2.1865, "cx": 14.5, "by": 34.0}}
-	bike_sheets = {"down": load("res://assets/art/char/player_bike_front.png"), "up": load("res://assets/art/char/player_bike_back.png"), "left": load("res://assets/art/char/player_bike_left.png"), "right": load("res://assets/art/char/player_bike_right.png")}
+	# 左右共用高分侧视图（原生朝左，右行翻转），避免低分辨率左图发糊/宽度跳变
+	var bike_side := load("res://assets/art/char/player_bike_side.png")
+	bike_sheets = {"down": load("res://assets/art/char/player_bike_front.png"), "up": load("res://assets/art/char/player_bike_back.png"), "left": bike_side, "right": bike_side}
 	# 高分辨率车图按净高88px缩放（车轮底对齐跑道），不复用NPC的32px比例
 	for bdir in bike_sheets:
 		var bt: Texture2D = bike_sheets[bdir]

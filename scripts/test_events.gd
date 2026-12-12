@@ -21,6 +21,7 @@ func _initialize() -> void:
 	check(has_type(s, "cyclist") and not has_type(s, "couple") and not has_type(s, "sports"), "1-9关只有第一层事件")
 	check(s.heart_tex != null, "亲嘴爱心图已加载")
 	check(s.bike_sheets.size() == 4 and s.bike_sheets["right"] != null, "主角骑车四向精灵已加载")
+	check(s.bike_sheets["left"] == s.bike_sheets["right"], "左右共用高分侧视图（清晰度/宽度一致）")
 	check(s.flag_tex != null and int(s.flag_tex.get_width()) % 4 == 0, "打卡旗四帧图已加载")
 	check(s.cyc_tex != null and int(s.cyc_tex.get_width()) % 2 == 0 and s.cyc_sheets.size() == 4, "骑车四方向两帧精灵图已加载")
 	s.run_index = 12
