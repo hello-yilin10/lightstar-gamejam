@@ -932,10 +932,14 @@ func simulate(delta: float) -> void:
 	var idx := 2 if (sprint and stamina > 0.0) else mode
 	char_anim_t += delta * CHAR_FPS[idx]
 	var rate: float = STAM[idx]
+	var aura := aura_factor()
 	if object_left > 0.0 or bike_on:
 		rate = 0.0
+	elif aura > 1.0:
+		# 臭圈内：跑步耗精×1.8；走路再生转为掉精×1.8
+		rate = (rate if rate < 0.0 else -1.0) * drain_mult * aura
 	elif rate < 0.0:
-		rate *= drain_mult * aura_factor()
+		rate *= drain_mult
 	stamina = clampf(stamina + rate * delta, 0.0, stamina_cap)
 	if stamina <= 0.0:
 		failed = true; fail_reason = "瘫倒"; pending_mile_gold = 0.0; return
@@ -1628,6 +1632,12 @@ func _on_fx_draw() -> void:
 		ci.draw_polyline(zpts, Color(1, 0.2, 0.2, 0.55), 2.0)
 		var zl := track_pos(S0 + sports_zone_s, lane_offs[0]) + Vector2(-14, -26)
 		ci.draw_string(ThemeDB.fallback_font, zl, "训练区", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.85, 0.85))
+	# 臭臭绿圈预pass：先画圈再画人，圈在人物图层下
+	for n in npcs:
+		if n.type == "stinky":
+			var sc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
+			ci.draw_circle(sc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.10))
+			ci.draw_circle(sc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.55), false, 2.0)
 	for n in npcs:
 		var nc := track_pos(S0 + float(n.s), lane_offs[int(n.lane)])
 		match n.type:
@@ -1688,9 +1698,6 @@ func _on_fx_draw() -> void:
 					ci.draw_rect(Rect2(bp, Vector2(104, 24)), Color(1, 1, 1, 0.92))
 					ci.draw_string(ThemeDB.fallback_font, bp + Vector2(8, 17), "不要跑内道！", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.1))
 			"stinky":
-				# 臭味覆盖范围：绿色圆圈（半径=12m判定范围）
-				ci.draw_circle(nc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.10))
-				ci.draw_circle(nc, 12.0 * PX, Color(0.5, 0.8, 0.3, 0.55), false, 2.0)
 				draw_npc(ci, nc, "stinky", npc_dir(n), float(n.get("anim", 0.0)))
 	for i in 3:
 		if not point_done[i]:
